@@ -12,7 +12,7 @@ from .metrics import metrics
 from .afs import HTCondorKeyringCache
 from .common import safe_user
 from .config import Config
-from .destination import get_user_anchor_path
+from .destination import DestinationValidation, get_user_anchor_path
 from .identity import IdentityFatalError, as_daemon, as_user
 from .metrics_file import MetricsFilePublisher
 
@@ -92,6 +92,7 @@ def _log_startup(config: Config) -> None:
             "config",
             f"source_prefix={_log_value(config.source_prefix)}",
             f"dest_prefixes={_log_value(config.dest_prefixes)}",
+            f"dest_validation={_log_value(str(config.dest_validation))}",
             f"user_dir_sharding={_log_value(str(config.user_dir_sharding))}",
             f"user={_log_value(config.user)}",
             f"interval={_log_value(config.interval)}",
@@ -107,6 +108,14 @@ def _log_startup(config: Config) -> None:
             f"verbose={_log_value(config.verbose)}",
         ))
     )
+
+    if config.dest_validation is DestinationValidation.NONE:
+        logging.warning(" ".join((
+            "DANGER: destination validation is disabled; source paths may target any absolute destination",
+            f"use_effective_identity={_log_value(config.use_effective_identity)}",
+        )))
+    elif config.dest_validation is DestinationValidation.PREFIX and not config.use_effective_identity:
+        logging.warning("prefix destination validation is running without effective identity switching; writes use daemon permissions")
 
     example_user = config.user if config.user is not None else "bob"
     source_user_path = config.source_prefix + example_user
@@ -162,6 +171,7 @@ def _process_users(
                         user,
                         owner_uid=uid,
                         owner_gid=gid,
+                        dest_validation=config.dest_validation,
                         user_dir_sharding=config.user_dir_sharding,
                         set_destination_ownership=not config.no_chown,
                         keep_user_top_dir=config.keep_user_top_dirs,

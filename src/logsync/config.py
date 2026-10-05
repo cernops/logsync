@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from .common import DEFAULT_CHUNK_SIZE
-from .destination import UserDirSharding
+from .destination import DestinationValidation, UserDirSharding
 
 
 @dataclass(frozen=True, slots=True)
@@ -12,6 +12,7 @@ class Config:
 
     source_prefix: str
     dest_prefixes: list[str]
+    dest_validation: DestinationValidation = DestinationValidation.USER
     user_dir_sharding: UserDirSharding = UserDirSharding.NONE
     user: str | None = None
     interval: float = -1.0

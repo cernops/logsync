@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+from logsync.destination import DestinationValidation
 from logsync.sync import sync_user
 from tests.pytests.support import encoded_source_file
 
@@ -147,3 +148,92 @@ def test_rejects_source_encoded_path_outside_user_dir(tmp_path: Path) -> None:
 
     assert stats.errors == 1
     assert not (destination_prefix / "bob").exists()
+
+
+def test_prefix_validation_allows_cross_user_destination(tmp_path: Path) -> None:
+    """Allow a source user to route logs anywhere below a directory destination prefix."""
+    source = tmp_path / "source"
+    homes = tmp_path / "homes"
+    destination = homes / "bob" / "example.log"
+    source.mkdir()
+    (homes / "bob").mkdir(parents=True)
+    encoded_source_file(source, destination).write_bytes(b"one...\n")
+
+    stats = sync_user(
+        str(source),
+        [str(homes) + "/"],
+        "alice",
+        owner_uid=os.getuid(),
+        owner_gid=os.getgid(),
+        dest_validation=DestinationValidation.PREFIX,
+    )
+
+    assert stats.errors == 0
+    assert destination.read_bytes() == b"one...\n"
+
+
+def test_component_prefix_validation_allows_cross_user_destination(tmp_path: Path) -> None:
+    """Match a trusted destination prefix ending within its final path component."""
+    source = tmp_path / "source"
+    archive = tmp_path / "archive"
+    destination = archive / "u-bob" / "example.log"
+    source.mkdir()
+    (archive / "u-bob").mkdir(parents=True)
+    encoded_source_file(source, destination).write_bytes(b"one...\n")
+
+    stats = sync_user(
+        str(source),
+        [str(archive) + "/u-"],
+        "alice",
+        owner_uid=os.getuid(),
+        owner_gid=os.getgid(),
+        dest_validation=DestinationValidation.PREFIX,
+    )
+
+    assert stats.errors == 0
+    assert destination.read_bytes() == b"one...\n"
+
+
+def test_prefix_validation_rejects_destination_outside_prefix(tmp_path: Path) -> None:
+    """Reject a cross-user destination outside every configured destination prefix."""
+    source = tmp_path / "source"
+    archive = tmp_path / "archive"
+    outside = tmp_path / "other" / "u-bob" / "example.log"
+    source.mkdir()
+    archive.mkdir()
+    encoded_source_file(source, outside).write_bytes(b"one...\n")
+
+    stats = sync_user(
+        str(source),
+        [str(archive) + "/u-"],
+        "alice",
+        owner_uid=os.getuid(),
+        owner_gid=os.getgid(),
+        dest_validation=DestinationValidation.PREFIX,
+    )
+
+    assert stats.errors == 1
+    assert not outside.exists()
+
+
+def test_disabled_validation_allows_destination_outside_prefix(tmp_path: Path) -> None:
+    """Allow any absolute encoded destination when destination validation is disabled."""
+    source = tmp_path / "source"
+    configured = tmp_path / "configured"
+    destination = tmp_path / "other" / "example.log"
+    source.mkdir()
+    configured.mkdir()
+    destination.parent.mkdir()
+    encoded_source_file(source, destination).write_bytes(b"one...\n")
+
+    stats = sync_user(
+        str(source),
+        [str(configured) + "/"],
+        "alice",
+        owner_uid=os.getuid(),
+        owner_gid=os.getgid(),
+        dest_validation=DestinationValidation.NONE,
+    )
+
+    assert stats.errors == 0
+    assert destination.read_bytes() == b"one...\n"

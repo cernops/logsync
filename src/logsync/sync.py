@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from .metrics import metrics
 from .common import DEFAULT_CHUNK_SIZE, RECORD_TERMINATOR, close_fd
-from .destination import UserDirSharding, open_dest_file
+from .destination import DestinationValidation, UserDirSharding, open_dest_file
 from .errors import format_error
 from .filenames import (
     QUARANTINE_FILE_PREFIX,
@@ -35,6 +35,7 @@ class _Context:
     chunk_size: int
     filename_limit: int
     destination_prefixes: list[str] = field(default_factory=list)
+    dest_validation: DestinationValidation = DestinationValidation.USER
     owner_uid: int = 0
     owner_gid: int = 0
     user_dir_sharding: UserDirSharding = UserDirSharding.NONE
@@ -51,6 +52,7 @@ def sync_user(
     *,
     owner_uid: int,
     owner_gid: int,
+    dest_validation: DestinationValidation = DestinationValidation.USER,
     user_dir_sharding: UserDirSharding = UserDirSharding.NONE,
     set_destination_ownership: bool = True,
     keep_user_top_dir: bool = False,
@@ -79,6 +81,7 @@ def sync_user(
         chunk_size=chunk_size,
         filename_limit=filename_limit,
         destination_prefixes=dest_prefixes,
+        dest_validation=dest_validation,
         owner_uid=owner_uid,
         owner_gid=owner_gid,
         user_dir_sharding=user_dir_sharding,
@@ -271,6 +274,7 @@ def _sync_real_file(
                     user_dir_sharding=ctx.user_dir_sharding,
                     path_prefixes=ctx.destination_prefixes,
                     user=ctx.user,
+                    dest_validation=ctx.dest_validation,
                 )
             try:
                 _sync_range(

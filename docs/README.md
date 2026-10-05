@@ -87,7 +87,7 @@ source bytes until destination `fsync()` succeeds.
 - Producers do not rename, unlink, move, or replace source files
 - Source records do not contain NUL bytes
 - Source filenames leave room for the `logsync-gc-` prefix and do not use the reserved `logsync-` prefix
-- Each destination (top-level, per-user) directory, already exists and is trusted
+- Each destination directory anchor already exists and is trusted; under `user` validation this includes the per-user directory
 - Without `--no-chown`: privilege to assign newly created destination objects to the user's UID and primary GID
 - With `--use-effective-identity`: root or EUID/EGID-changing capability and full access by users to their source trees,
   including permission to delete their top-level source dir if `--keep-user-top-dirs` is not specified
@@ -101,10 +101,19 @@ Removing `<source-prefix><user>/` from a source file gives its absolute destinat
 For example, `/logsync/alice/shared/users/alice/test.log` maps to `/shared/users/alice/test.log`.
 
 Destination prefixes do not construct or modify that path.
-Each defines a per-user directory within which the resolved destination may resolve.
 Pass `--dest-prefix` multiple times to allow multiple destination trees; prefixes are checked in command-line order and the first match is used.
-A trailing slash places the username below that directory; `-` or `_` makes the final component a username prefix.
-For example, `/shared/users/` permits Alice only below `/shared/users/alice`, while `/shared/u-` permits her only below `/shared/u-alice`.
+
+`--dest-validation` controls how resolved destinations are checked:
+
+- `user` confines each source user to the corresponding destination user directory.
+  A trailing slash places the username below that directory; `-` or `_` makes the final component a username prefix.
+  For example, `/shared/users/` permits Alice only below `/shared/users/alice`, while `/shared/u-` permits her only below `/shared/u-alice`.
+- `prefix` permits any resolved destination beginning with a configured prefix, including component prefixes such as `/archive/u-`.
+  This permits cross-user routing, with filesystem permissions enforced under the selected process identity.
+- `none` permits any absolute encoded destination and emits a prominent startup warning. `--dest-prefix` remains required but is ignored for validation.
+
+The default is `prefix` with `--use-effective-identity` and `user` otherwise.
+Explicit `prefix` without effective-identity switching is allowed but warns that writes use daemon permissions.
 
 Run once:
 
@@ -131,7 +140,7 @@ logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user alice --us
 ```
 
 `--user-dir-sharding` accepts `none` (the default) or `first-letter`.
-It changes only the expected destination layout; logsync never inserts the shard.
+It changes only the expected destination layout under `--dest-validation user`; logsync never inserts the shard.
 Source paths remain below `<source-prefix><user>` in both modes.
 With `--dest-prefix /shared/users/`, first-letter mode requires source-encoded paths to resolve below `/shared/users/a/alice` for Alice.
 

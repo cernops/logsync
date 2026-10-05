@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from logsync.cli import main
 from logsync.config import Config
-from logsync.destination import UserDirSharding
+from logsync.destination import DestinationValidation, UserDirSharding
 from logsync.cli import absolute_path_prefix
 from logsync.signals import ShutdownRequested
 
@@ -53,6 +53,8 @@ class CliTests(unittest.TestCase):
                         f"{root}/home/",
                         "--dest-prefix",
                         f"{root}/archive/",
+                        "--dest-validation",
+                        "none",
                         "--user-dir-sharding",
                         "first-letter",
                         "--user",
@@ -85,6 +87,7 @@ class CliTests(unittest.TestCase):
                         str(root / "home") + "/",
                         str(root / "archive") + "/",
                     ],
+                    dest_validation=DestinationValidation.NONE,
                     user_dir_sharding=UserDirSharding.FIRST_LETTER,
                     user="alice",
                     interval=2.5,
@@ -98,6 +101,31 @@ class CliTests(unittest.TestCase):
                     metrics_file=str(root / "metrics.prom"),
                     metrics_interval=3.5,
                     verbose=True,
+                )
+            )
+
+    def test_effective_identity_defaults_to_prefix_validation(self) -> None:
+        """Default destination validation to the configured prefixes when switching effective identity."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch("logsync.cli.run", return_value=0) as run:
+                result = main(
+                    [
+                        "--source-prefix",
+                        f"{root}/source/",
+                        "--dest-prefix",
+                        f"{root}/home/",
+                        "--use-effective-identity",
+                    ]
+                )
+
+            self.assertEqual(result, 0)
+            run.assert_called_once_with(
+                Config(
+                    source_prefix=str(root / "source") + "/",
+                    dest_prefixes=[str(root / "home") + "/"],
+                    dest_validation=DestinationValidation.PREFIX,
+                    use_effective_identity=True,
                 )
             )
 

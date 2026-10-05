@@ -8,7 +8,7 @@ from typing import Protocol, cast
 
 from .common import DEFAULT_CHUNK_SIZE, safe_user
 from .config import Config
-from .destination import UserDirSharding
+from .destination import DestinationValidation, UserDirSharding
 from .runtime import run
 from .signals import ShutdownRequested, install_shutdown_handlers
 
@@ -16,6 +16,7 @@ from .signals import ShutdownRequested, install_shutdown_handlers
 class _Args(Protocol):
     source_prefix: str
     dest_prefixes: list[str]
+    dest_validation: DestinationValidation | None
     user: str | None
     interval: float
     max_user_seconds: float
@@ -47,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         description=(
             "Copy complete log records from recursive source user trees to "
             "source-encoded absolute destinations, validate each destination "
-            "against its per-user directory, and punch copied source ranges."
+            "at the configured scope, and punch copied source ranges."
         ),
     )
     _ = parser.add_argument(
@@ -74,6 +75,12 @@ def main(argv: list[str] | None = None) -> int:
         choices=tuple(UserDirSharding),
         default=UserDirSharding.NONE,
         help="layout used to validate destination per-user directories; default is none",
+    )
+    _ = parser.add_argument(
+        "--dest-validation",
+        type=DestinationValidation,
+        choices=tuple(DestinationValidation),
+        help="destination validation scope; default is prefix with --use-effective-identity, otherwise user",
     )
     _ = parser.add_argument(
         "--user",
@@ -141,9 +148,18 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         parser.error(str(exc))
 
+    if args.dest_validation is None:
+        if args.use_effective_identity:
+            dest_validation = DestinationValidation.PREFIX
+        else:
+            dest_validation = DestinationValidation.USER
+    else:
+        dest_validation = args.dest_validation
+
     config = Config(
         source_prefix=args.source_prefix,
         dest_prefixes=args.dest_prefixes,
+        dest_validation=dest_validation,
         user_dir_sharding=args.user_dir_sharding,
         user=args.user,
         interval=args.interval,

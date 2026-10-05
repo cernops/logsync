@@ -46,19 +46,26 @@ class UserDirSharding(StrEnum):
     FIRST_LETTER = "first-letter"
 
 
-def _validate_dest_path(file_path: str, user_anchor_paths: list[str]) -> tuple[str, str]:
-    """Return the canonical destination path and first matching user anchor."""
+class DestinationValidation(StrEnum):
+    """Supported destination path validation scopes."""
+
+    USER = "user"
+    PREFIX = "prefix"
+    NONE = "none"
+
+
+def _validate_dest_path(file_path: str, allowed_prefixes: list[str]) -> tuple[str, str]:
+    """Return the canonical destination path and first matching allowed prefix."""
     assert file_path.startswith("/"), file_path
 
     with metrics.operation("destination", "realpath"):
         canonical = os.path.realpath(file_path, strict=False)
 
-    for p in user_anchor_paths:
-        assert p.endswith("/"), p
+    for p in allowed_prefixes:
         if canonical.startswith(p):
             return canonical, p
 
-    raise PermissionError(errno.EPERM, f"destination path {file_path!r} resolves to {canonical!r} which is outside per-user directories")
+    raise PermissionError(errno.EPERM, f"destination path {file_path!r} resolves to {canonical!r} which is outside allowed destination prefixes")
 
 
 def open_dest_file(
@@ -70,10 +77,23 @@ def open_dest_file(
     user_dir_sharding: UserDirSharding,
     path_prefixes: list[str],
     user: str,
+    dest_validation: DestinationValidation = DestinationValidation.USER,
 ) -> int:
     """Resolve `file_path`, validate it against `path_prefixes` for the given `user` and open it."""
-    user_anchor_paths = [get_user_anchor_path(user_dir_sharding, path_prefix, user) for path_prefix in path_prefixes]
-    canonical, matched_anchor_path = _validate_dest_path(file_path, user_anchor_paths)
+    if dest_validation is DestinationValidation.USER:
+        allowed_prefixes = [get_user_anchor_path(user_dir_sharding, path_prefix, user) for path_prefix in path_prefixes]
+    elif dest_validation is DestinationValidation.PREFIX:
+        allowed_prefixes = path_prefixes
+    elif dest_validation is DestinationValidation.NONE:
+        allowed_prefixes = ["/"]
+    else:
+        assert_never(dest_validation)
+
+    canonical, matched_prefix = _validate_dest_path(file_path, allowed_prefixes)
+    if matched_prefix.endswith("/"):
+        matched_anchor_path = matched_prefix
+    else:
+        matched_anchor_path = matched_prefix.rpartition("/")[0] + "/"
     relative = canonical[len(matched_anchor_path):]
     current_path = matched_anchor_path
     current_fd = safe_open_dir(matched_anchor_path)

@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from logsync.config import Config
+from logsync.destination import DestinationValidation
 from logsync.identity import IdentityFatalError
 from logsync.runtime import _log_startup, configure_logging, discover_users, resolve_supplementary_groups, resolve_user, run
 from logsync.sync import SyncStats
@@ -34,6 +35,39 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(len(examples), 2)
         self.assertIn("destination='/primary/alice/app.log'", examples[0])
         self.assertIn("destination='/archive/alice/app.log'", examples[1])
+
+    def test_warns_when_prefix_validation_uses_daemon_identity(self) -> None:
+        """Warn that prefix validation without effective identity uses daemon permissions."""
+        config = Config(
+            source_prefix="/source/",
+            dest_prefixes=["/destination/"],
+            dest_validation=DestinationValidation.PREFIX,
+        )
+
+        with patch("logsync.runtime.logging.warning") as warning:
+            _log_startup(config)
+
+        warning.assert_called_once_with(
+            "prefix destination validation is running without effective identity switching; writes use daemon permissions"
+        )
+
+    def test_always_warns_when_destination_validation_is_disabled(self) -> None:
+        """Prominently warn whenever destination validation is disabled."""
+        for use_effective_identity in (False, True):
+            with self.subTest(use_effective_identity=use_effective_identity):
+                config = Config(
+                    source_prefix="/source/",
+                    dest_prefixes=["/destination/"],
+                    dest_validation=DestinationValidation.NONE,
+                    use_effective_identity=use_effective_identity,
+                )
+
+                with patch("logsync.runtime.logging.warning") as warning:
+                    _log_startup(config)
+
+                warning.assert_called_once()
+                self.assertIn("DANGER: destination validation is disabled", warning.call_args.args[0])
+                self.assertIn(f"use_effective_identity={str(use_effective_identity).lower()}", warning.call_args.args[0])
 
     def test_keyring_cache_lasts_for_one_run_invocation(self) -> None:
         """Reuse one cache across recurring passes and create a new cache for another run."""
