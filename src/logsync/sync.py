@@ -64,8 +64,6 @@ def sync_user(
     """Drain complete records into a user's confined destination directory."""
     started = time.monotonic()
     with metrics.phase(user, "source_setup"):
-        with metrics.operation("source", "resolve_directory"):
-            source_dir = os.path.realpath(source_dir, strict=True)
         filename_limit = source_filename_limit(source_dir, max_filename_bytes)
         if chunk_size <= 0:
             raise ValueError("chunk size must be positive")
@@ -122,10 +120,10 @@ def sync_user(
 
 def destination_path_for_source(source_dir: str, source_path: str) -> str:
     """Map a source path to its encoded absolute destination path."""
-    relative = os.path.relpath(source_path, source_dir)
-    if relative == os.pardir or relative.startswith(f"{os.pardir}/"):
+    destination_path = source_path.removeprefix(source_dir.rstrip("/"))
+    if not destination_path.startswith("/"):
         raise ValueError(f"source path is outside source directory: {source_path}")
-    return "/" + relative
+    return destination_path
 
 
 def _source_files(

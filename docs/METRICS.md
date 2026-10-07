@@ -150,7 +150,7 @@ The `logsync_phase` family currently uses:
 | --------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `identity_resolution` | Validate a requested username and resolve its UID and GID.                                                        |
 | `credential_setup`    | On first required destination access, select the isolated HTCondor AFS session.                                   |
-| `source_setup`        | Resolve and validate the source directory and effective filename limit.                                           |
+| `source_setup`        | Validate the source directory and effective filename limit.                                                       |
 | `source_scan`         | Build the complete snapshot of unique logical source paths and prune already-empty subdirectories.                |
 | `file_analysis`       | Open a source file, locate its data offset and final complete-record boundary.                                    |
 | `destination_setup`   | Open or create the confined destination.                                                                          |
@@ -175,7 +175,6 @@ appears during every pass.
 
 | Operation           | Meaning                                                             |
 | ------------------- | ------------------------------------------------------------------- |
-| `resolve_directory` | Resolve the source directory to a canonical path.                   |
 | `scandir`           | Open a source-user discovery or source-tree directory scan.         |
 | `inspect_entry`     | Inspect the type and metadata of a directory entry.                 |
 | `rmdir`             | Remove an already-empty source subdirectory.                        |

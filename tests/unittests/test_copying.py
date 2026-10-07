@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from logsync.cli import positive_int
-from logsync.sync import SyncStats, _Context, _find_start_of_data, _sync_range
+from logsync.sync import SyncStats, _Context, _find_start_of_data, _sync_range, destination_path_for_source, sync_user
 from logsync.destination import get_user_anchor_path as real_get_user_anchor_path
 from logsync.metrics import metrics
 
@@ -22,6 +22,40 @@ from tests.unittests.support import reset_metrics, sync_path
 
 
 class CopyingTests(unittest.TestCase):
+    def test_follows_source_root_symlink_without_resolving_it(self) -> None:
+        """Scan through a source-root symlink without replacing its lexical path."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source"
+            source.mkdir()
+            source_link = root / "source-link"
+            source_link.symlink_to(source, target_is_directory=True)
+
+            with patch("logsync.sync.os.path.realpath", side_effect=AssertionError("source path was resolved")):
+                stats = sync_user(
+                    str(source_link),
+                    [str(root / "destination") + "/"],
+                    "alice",
+                    owner_uid=os.getuid(),
+                    owner_gid=os.getgid(),
+                    keep_user_top_dir=True,
+                )
+
+            self.assertEqual(stats.errors, 0)
+            self.assertEqual(stats.directories_scanned, 1)
+
+    def test_maps_source_path_by_removing_lexical_root(self) -> None:
+        """Map a descendant by removing the lexical source root without path resolution."""
+        self.assertEqual(
+            destination_path_for_source("/source-link/alice", "/source-link/alice/home/bob/example.log"),
+            "/home/bob/example.log",
+        )
+
+    def test_rejects_path_adjacent_to_source_root(self) -> None:
+        """Reject a source path whose textual prefix is not a complete directory component."""
+        with self.assertRaisesRegex(ValueError, "outside source directory"):
+            destination_path_for_source("/source/alice", "/source/alice-other/example.log")
+
     def test_data_transfer_defers_only_sigint(self) -> None:
         """Defer SIGINT but not SIGTERM across the copy, sync, punch, and source-sync transaction."""
         with (
