@@ -268,9 +268,9 @@ class CopyingTests(unittest.TestCase):
         self.assertEqual(seek_data.labels["outcome"], "success")
 
     def test_finds_start_of_data_across_zero_chunks(self) -> None:
-        """Scan allocated zero-filled chunks to find the later start of data."""
+        """Scan complete and partial zero-filled chunks to find the later start of data."""
         with tempfile.TemporaryFile() as source:
-            source.write(b"\0\0live")
+            source.write(b"\0\0\0live")
             source.flush()
             ctx = _Context(
                 progress=SyncStats(),
@@ -280,7 +280,7 @@ class CopyingTests(unittest.TestCase):
             )
             self.assertEqual(
                 _find_start_of_data(ctx, source.fileno()),
-                2,
+                3,
             )
 
         with tempfile.TemporaryFile() as source:

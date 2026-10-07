@@ -371,9 +371,9 @@ def _find_start_of_data(
             chunk = os.pread(src_fd, ctx.chunk_size, pos)
         if not chunk:
             return None
-        for index, byte in enumerate(chunk):
-            if byte:
-                return pos + index
+        live_data = chunk.lstrip(b"\0")
+        if live_data:
+            return pos + len(chunk) - len(live_data)
         pos += len(chunk)
 
 
