@@ -233,14 +233,6 @@ logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user alice --ma
 The configured byte limit must be positive and below the maximum that leaves room for `logsync-gc-` on the source filesystem.
 It is validated at startup.
 
-Change the source read and destination write chunk size from its 1 MiB default:
-
-```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user alice --chunk-size-bytes 4194304
-```
-
-The chunk size must be positive. Larger values trade bigger temporary buffers for fewer syscalls.
-
 ## Performance metrics
 
 Logsync always keeps in-memory metrics for global phases, users, source inventory, phases, and source and destination operations.
