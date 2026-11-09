@@ -68,7 +68,7 @@ class FilenameTests(unittest.TestCase):
                 )
 
             self.assertEqual(result, 0)
-            self.assertIsNone(run_sync.call_args.kwargs["max_filename_bytes"])
+            self.assertIsNone(run_sync.call_args.kwargs["max_filename_len"])
 
     def test_rejects_source_filename_over_configured_limit(self) -> None:
         """Reject names exceeding a configured lower filename limit."""
@@ -79,7 +79,7 @@ class FilenameTests(unittest.TestCase):
             source.mkdir()
             (source / "long.log").write_bytes(b"one...\n")
 
-            stats = sync_path(source, dest, max_filename_bytes=4)
+            stats = sync_path(source, dest, max_filename_len=4)
 
             self.assertEqual(stats.errors, 1)
             self.assertEqual(list(dest.iterdir()), [])

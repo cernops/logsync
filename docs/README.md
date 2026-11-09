@@ -148,10 +148,10 @@ Source paths remain below `<source-prefix><user>/` in both modes.
 A failure while setting up or syncing one user is logged and stops work for that user during the current pass.
 Other users are still processed.
 
-By default, each user's synchronization has a soft one-second limit. Set a different positive finite duration with `--max-user-seconds`:
+By default, each user's synchronization has a soft one-second limit. Set a different positive finite duration with `--max-user-time`:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --max-user-seconds 5
+logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --max-user-time 5
 ```
 
 Source setup and the complete source scan count toward this limit.
@@ -222,7 +222,7 @@ Source files must be owned by the target UID for that user to acquire Linux file
 Impose a lower source filename limit:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user alice --max-filename-bytes 128
+logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user alice --max-filename-len 128
 ```
 
 The configured byte limit must be positive and below the maximum that leaves room for `logsync-gc-` on the source filesystem.

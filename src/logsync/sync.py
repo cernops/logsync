@@ -58,23 +58,23 @@ def sync_user(
     user_dir_sharding: UserDirSharding = UserDirSharding.NONE,
     set_destination_ownership: bool = True,
     keep_user_top_dir: bool = False,
-    max_filename_bytes: int | None = None,
+    max_filename_len: int | None = None,
     chunk_size: int = DEFAULT_CHUNK_SIZE,
-    max_user_seconds: float = 1.0,
+    max_user_time: float = 1.0,
     credential_setup: Callable[[], None] | None = None,
     delete_older_than: int | None = None,
 ) -> SyncStats:
     """Drain complete records into a user's confined destination directory."""
     started = time.monotonic()
     with metrics.phase(user, "source_setup"):
-        filename_limit = source_filename_limit(source_dir, max_filename_bytes)
+        filename_limit = source_filename_limit(source_dir, max_filename_len)
         if chunk_size <= 0:
             raise ValueError("chunk size must be positive")
-        if max_user_seconds <= 0 or not float("-inf") < max_user_seconds < float("inf"):
+        if max_user_time <= 0 or not float("-inf") < max_user_time < float("inf"):
             raise ValueError("maximum user duration must be a positive finite number")
         if not os.path.isdir(source_dir):
             raise NotADirectoryError(source_dir)
-    deadline = started + max_user_seconds
+    deadline = started + max_user_time
 
     ctx = _Context(
         progress=SyncStats(),

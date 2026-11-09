@@ -26,7 +26,7 @@ def reset_metrics() -> None:
 def sync_path(
     source: Path,
     destination: Path,
-    max_filename_bytes: int | None = None,
+    max_filename_len: int | None = None,
     chunk_size: int = DEFAULT_CHUNK_SIZE,
     *,
     credential_setup: Callable[[], None] | None = None,
@@ -46,7 +46,7 @@ def sync_path(
             destination.name,
             owner_uid=os.getuid(),
             owner_gid=os.getgid(),
-            max_filename_bytes=max_filename_bytes,
+            max_filename_len=max_filename_len,
             chunk_size=chunk_size,
             credential_setup=credential_setup,
         )

@@ -364,7 +364,7 @@ class RuntimeTests(unittest.TestCase):
             self.assertIs(
                 run_sync.call_args.kwargs["set_destination_ownership"], True
             )
-            self.assertEqual(run_sync.call_args.kwargs["max_user_seconds"], 1.0)
+            self.assertEqual(run_sync.call_args.kwargs["max_user_time"], 1.0)
 
     def test_passes_delete_older_than_to_user_sync(self) -> None:
         """Pass the configured delete-older-than age to each user synchronization."""

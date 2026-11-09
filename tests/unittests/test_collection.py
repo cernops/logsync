@@ -47,7 +47,7 @@ class CollectionTests(unittest.TestCase):
                     "alice",
                     owner_uid=1001,
                     owner_gid=100,
-                    max_user_seconds=1.0,
+                    max_user_time=1.0,
                 )
 
             self.assertTrue(stats.deferred)
@@ -74,7 +74,7 @@ class CollectionTests(unittest.TestCase):
                     "alice",
                     owner_uid=1001,
                     owner_gid=100,
-                    max_user_seconds=1.0,
+                    max_user_time=1.0,
                 )
 
             self.assertFalse(stats.deferred)
@@ -102,7 +102,7 @@ class CollectionTests(unittest.TestCase):
                     "alice",
                     owner_uid=1001,
                     owner_gid=100,
-                    max_user_seconds=1.0,
+                    max_user_time=1.0,
                 )
 
             self.assertFalse(stats.deferred)

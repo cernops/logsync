@@ -1,9 +1,12 @@
 """Command-line parsing and configuration construction."""
 
 import argparse
+import io
+import re
 import signal
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -61,15 +64,15 @@ class CliTests(unittest.TestCase):
                         "alice",
                         "--interval",
                         "2.5",
-                        "--max-user-seconds",
+                        "--max-user-time",
                         "4.5",
                         "--htcondor-keyring",
                         "--no-chown",
                         "--use-effective-identity",
                         "--keep-user-top-dirs",
-                        "--max-filename-bytes",
+                        "--max-filename-len",
                         "123",
-                        "--chunk-size-bytes",
+                        "--chunk-size",
                         "456",
                         "--delete-older-than",
                         "2592000",
@@ -93,19 +96,70 @@ class CliTests(unittest.TestCase):
                     user_dir_sharding=UserDirSharding.FIRST_LETTER,
                     user="alice",
                     interval=2.5,
-                    max_user_seconds=4.5,
+                    max_user_time=4.5,
                     htcondor_keyring=True,
                     no_chown=True,
                     use_effective_identity=True,
                     keep_user_top_dirs=True,
-                    max_filename_bytes=123,
-                    chunk_size_bytes=456,
+                    max_filename_len=123,
+                    chunk_size=456,
                     delete_older_than=2592000,
                     metrics_file=str(root / "metrics.prom"),
                     metrics_interval=3.5,
                     verbose=True,
                 )
             )
+
+    def test_accepts_former_option_names(self) -> None:
+        """Accept the former option names as aliases of their current names."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch("logsync.cli.run", return_value=0) as run:
+                result = main(
+                    [
+                        "--source-prefix",
+                        f"{root}/source/",
+                        "--dest-prefix",
+                        f"{root}/home/",
+                        "--max-user-seconds",
+                        "4.5",
+                        "--max-filename-bytes",
+                        "123",
+                        "--chunk-size-bytes",
+                        "456",
+                    ]
+                )
+
+            self.assertEqual(result, 0)
+            run.assert_called_once_with(
+                Config(
+                    source_prefix=str(root / "source") + "/",
+                    dest_prefixes=[str(root / "home") + "/"],
+                    max_user_time=4.5,
+                    max_filename_len=123,
+                    chunk_size=456,
+                )
+            )
+
+    def test_help_lists_former_option_names_as_aliases(self) -> None:
+        """List each former option name on its own help line as an alias of its current name."""
+        stdout = io.StringIO()
+        with redirect_stdout(stdout), self.assertRaises(SystemExit):
+            main(["--help"])
+
+        entries = {
+            entry.split()[0].rstrip(","): entry
+            for entry in re.split(r"\n(?=  -)", stdout.getvalue())
+            if entry.startswith("  -")
+        }
+        for name, alias in (
+            ("--max-user-time", "--max-user-seconds"),
+            ("--max-filename-len", "--max-filename-bytes"),
+            ("--chunk-size", "--chunk-size-bytes"),
+        ):
+            self.assertIn(name, entries)
+            self.assertIn(alias, entries)
+            self.assertIn(name, entries[alias])
 
     def test_effective_identity_defaults_to_prefix_validation(self) -> None:
         """Default destination validation to the configured prefixes when switching effective identity."""
@@ -175,7 +229,7 @@ class CliTests(unittest.TestCase):
 
             run.assert_not_called()
 
-    def test_rejects_invalid_max_user_seconds(self) -> None:
+    def test_rejects_invalid_max_user_time(self) -> None:
         """Reject non-positive and non-finite per-user time limits before running."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -191,7 +245,7 @@ class CliTests(unittest.TestCase):
                             f"{root}/source/",
                             "--dest-prefix",
                             f"{root}/home/",
-                            "--max-user-seconds",
+                            "--max-user-time",
                             invalid,
                         ]
                     )
