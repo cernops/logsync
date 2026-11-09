@@ -71,6 +71,8 @@ class CliTests(unittest.TestCase):
                         "123",
                         "--chunk-size-bytes",
                         "456",
+                        "--delete-older-than",
+                        "2592000",
                         "--metrics-file",
                         str(root / "metrics.prom"),
                         "--metrics-interval",
@@ -98,6 +100,7 @@ class CliTests(unittest.TestCase):
                     keep_user_top_dirs=True,
                     max_filename_bytes=123,
                     chunk_size_bytes=456,
+                    delete_older_than=2592000,
                     metrics_file=str(root / "metrics.prom"),
                     metrics_interval=3.5,
                     verbose=True,
@@ -189,6 +192,28 @@ class CliTests(unittest.TestCase):
                             "--dest-prefix",
                             f"{root}/home/",
                             "--max-user-seconds",
+                            invalid,
+                        ]
+                    )
+                run.assert_not_called()
+
+    def test_rejects_invalid_delete_older_than(self) -> None:
+        """Reject non-positive and non-integer delete-older-than ages before running."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for invalid in ("0", "-1", "1.5", "inf"):
+                with (
+                    self.subTest(invalid=invalid),
+                    patch("logsync.cli.run") as run,
+                    self.assertRaises(SystemExit),
+                ):
+                    main(
+                        [
+                            "--source-prefix",
+                            f"{root}/source/",
+                            "--dest-prefix",
+                            f"{root}/home/",
+                            "--delete-older-than",
                             invalid,
                         ]
                     )

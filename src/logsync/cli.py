@@ -22,6 +22,7 @@ class _Args(Protocol):
     max_user_seconds: float
     max_filename_bytes: int | None
     chunk_size_bytes: int
+    delete_older_than: int | None
     verbose: bool
     htcondor_keyring: bool
     no_chown: bool
@@ -130,6 +131,12 @@ def main(argv: list[str] | None = None) -> int:
         help=f"source read and destination write size; default is {DEFAULT_CHUNK_SIZE}",
     )
     _ = parser.add_argument(
+        "--delete-older-than",
+        type=positive_int,
+        metavar="SECONDS",
+        help="upon error, delete source files modified more than SECONDS ago",
+    )
+    _ = parser.add_argument(
         "--metrics-file",
         help="atomically publish Prometheus metrics to this file",
     )
@@ -170,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
         keep_user_top_dirs=args.keep_user_top_dirs,
         max_filename_bytes=args.max_filename_bytes,
         chunk_size_bytes=args.chunk_size_bytes,
+        delete_older_than=args.delete_older_than,
         metrics_file=args.metrics_file,
         metrics_interval=args.metrics_interval,
         verbose=args.verbose,

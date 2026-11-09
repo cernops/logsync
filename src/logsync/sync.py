@@ -4,6 +4,7 @@ import errno
 import logging
 import os
 import random
+import stat
 import time
 from collections.abc import Callable
 
@@ -43,6 +44,7 @@ class _Context:
     keep_user_top_dir: bool = False
     credential_setup: Callable[[], None] | None = None
     credentials_ready: bool = False
+    delete_older_than: int | None = None
 
 
 def sync_user(
@@ -60,6 +62,7 @@ def sync_user(
     chunk_size: int = DEFAULT_CHUNK_SIZE,
     max_user_seconds: float = 1.0,
     credential_setup: Callable[[], None] | None = None,
+    delete_older_than: int | None = None,
 ) -> SyncStats:
     """Drain complete records into a user's confined destination directory."""
     started = time.monotonic()
@@ -86,6 +89,7 @@ def sync_user(
         set_destination_ownership=set_destination_ownership,
         keep_user_top_dir=keep_user_top_dir,
         credential_setup=credential_setup,
+        delete_older_than=delete_older_than,
     )
 
     try:
@@ -112,6 +116,8 @@ def sync_user(
         except OSError as exc:
             log.error(f"while syncing {logical_path!r}: {format_error(exc)}")
             ctx.progress.errors += 1
+            if _delete_stale_generations(ctx, logical_path):
+                continue
             break
 
     metrics.record_sync(ctx.user, ctx.progress)
@@ -169,6 +175,41 @@ def _source_files(
                 log.error(f"rmdir {directory!r}: {format_error(exc)}")
                 ctx.progress.errors += 1
     return list(logical_files)
+
+
+def _delete_stale_generations(
+    ctx: _Context,
+    logical_path: str,
+) -> bool:
+    """Unlink physical generations of a failed logical file not modified for the configured number of seconds."""
+    if ctx.delete_older_than is None:
+        return False
+    modified_before = time.time() - ctx.delete_older_than
+    paths = [logical_path]
+    try:
+        paths.append(quarantine_file_path(logical_path, ctx.filename_limit))
+    except OSError:
+        pass
+    deleted = False
+    for path in paths:
+        try:
+            with metrics.operation("source", "stat"):
+                try:
+                    st = os.lstat(path)
+                except FileNotFoundError:
+                    continue
+            if not stat.S_ISREG(st.st_mode) or st.st_mtime >= modified_before:
+                continue
+            with metrics.operation("source", "unlink"):
+                os.unlink(path)
+        except OSError as exc:
+            log.error(f"delete on error {path!r}: {format_error(exc)}")
+            continue
+        age = modified_before + ctx.delete_older_than - st.st_mtime
+        log.warning(f"deleted source {path!r} after error: last modified {age:.0f} seconds ago")
+        ctx.progress.deleted_on_error += 1
+        deleted = True
+    return deleted
 
 
 def _sync_file(

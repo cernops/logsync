@@ -103,6 +103,7 @@ def _log_startup(config: Config) -> None:
             f"keep_user_top_dirs={_log_value(config.keep_user_top_dirs)}",
             f"max_filename_bytes={_log_value(config.max_filename_bytes)}",
             f"chunk_size_bytes={_log_value(config.chunk_size_bytes)}",
+            f"delete_older_than={_log_value(config.delete_older_than)}",
             f"metrics_file={_log_value(config.metrics_file)}",
             f"metrics_interval={_log_value(config.metrics_interval)}",
             f"verbose={_log_value(config.verbose)}",
@@ -179,6 +180,7 @@ def _process_users(
                         chunk_size=config.chunk_size_bytes,
                         max_user_seconds=config.max_user_seconds,
                         credential_setup=credential_setup,
+                        delete_older_than=config.delete_older_than,
                     )
                 with metrics.phase(user, "reporting"):
                     user_active = _stats_have_operations(stats)
@@ -193,6 +195,7 @@ def _process_users(
                         f"dirs_scanned={stats.directories_scanned}",
                         f"quarantined={stats.quarantined}",
                         f"collected={stats.collected}",
+                        f"deleted_on_error={stats.deleted_on_error}",
                         f"dirs_removed={stats.directories_removed}",
                         f"errors={stats.errors}",
                         f"deferred={str(stats.deferred).lower()}",
@@ -258,7 +261,7 @@ def _make_credential_setup(
 
 def _stats_have_operations(stats: SyncStats) -> bool:
     """Return whether a user pass changed the source tree."""
-    return bool(stats.quarantined or stats.collected or stats.directories_removed)
+    return bool(stats.quarantined or stats.collected or stats.deleted_on_error or stats.directories_removed)
 
 
 def discover_users(source_prefix: str) -> list[str]:

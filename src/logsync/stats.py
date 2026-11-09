@@ -13,6 +13,7 @@ class SyncStats:
     directories_removed: int = 0
     quarantined: int = 0
     collected: int = 0
+    deleted_on_error: int = 0
     errors: int = 0
     deferred: bool = False
 

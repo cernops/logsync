@@ -159,6 +159,12 @@ Logical files are shuffled before each user pass so that one failing or continuo
 Logsync checks the deadline before each logical file, so it finishes a file already in progress and then stops before starting another.
 Deferring remaining files is reported as `deferred=true`, is not an error, and does not prevent later users from being processed.
 
+By default, files that fail to synchronize will be retried on later passes.
+Set `--delete-older-than` to instead delete those that have not been modified for that many seconds:
+
+```sh
+logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --delete-older-than 864000
+```
 
 ## systemd deployment
 

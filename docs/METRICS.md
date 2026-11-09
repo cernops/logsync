@@ -109,22 +109,22 @@ those combinations.
 | `logsync_global_phase` |              8 |                16 |
 | `logsync_user`         |           `2N` |              `4N` |
 | `logsync_phase`        |             18 |                36 |
-| `logsync_operation`    |             54 |               108 |
+| `logsync_operation`    |             56 |               112 |
 | Value metrics          |        `3 + N` |           `3 + N` |
-| **Total**              |  **`83 + 3N`** |    **`163 + 5N`** |
+| **Total**              |  **`85 + 3N`** |    **`167 + 5N`** |
 
 The factors are:
 
 - Every label combination has up to two `outcome` values: `success` and `error`.
 - There are four global phases, so `logsync_global_phase` has eight label sets.
 - There are nine phases, so `logsync_phase` has `9 phases × 2 outcomes = 18` label sets.
-- There are 27 valid operation pairs: 15 source and 12 destination.
-  Therefore `logsync_operation` has `27 pairs × 2 outcomes = 54` label sets.
+- There are 28 valid operation pairs: 16 source and 12 destination.
+  Therefore `logsync_operation` has `28 pairs × 2 outcomes = 56` label sets.
 
 Each measurement label set exports two series: measurement count and duration. Thus the operation total is:
 
 ```text
-54 × 2 = 108
+56 × 2 = 112
 ```
 
 The three entry types produce three aggregate gauges. `logsync_user_entries` produces one gauge per user.
@@ -185,17 +185,18 @@ appears during every pass.
 | `pread_nonzero`     | Read past allocated NUL padding while locating the first live byte. |
 | `pread_records`     | Read data while finding complete record boundaries.                 |
 | `pread_copy`        | Read data for transfer to the destination.                          |
-| `lease`             | Acquire, verify, or release a source-file lease.                     |
+| `lease`             | Acquire, verify, or release a source-file lease.                    |
 | `punch_hole`        | Remove transferred data from the sparse source file.                |
 | `fsync`             | Synchronize source-file changes to storage.                         |
-| `unlink`            | Remove a collected source file.                                     |
+| `unlink`            | Remove a collected source file, or a stale file deleted on error.   |
+| `stat`              | Check a failing source file's type and age before deleting it.      |
 
 ### Destination operations
 
 | Operation               | Meaning                                                 |
 | ----------------------- | ------------------------------------------------------- |
 | `realpath`              | Canonicalize and validate a requested destination path. |
-| `open_directory`        | Open the filesystem root or a destination directory component. |
+| `open_directory`        | Open the filesystem root or a destination directory.    |
 | `close`                 | Close a destination file or directory descriptor.       |
 | `mkdir`                 | Create a missing destination directory.                 |
 | `chown_directory`       | Set ownership on a destination directory.               |

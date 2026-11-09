@@ -23,6 +23,7 @@ class Config:
     keep_user_top_dirs: bool = False
     max_filename_bytes: int | None = None
     chunk_size_bytes: int = DEFAULT_CHUNK_SIZE
+    delete_older_than: int | None = None
     metrics_file: str | None = None
     metrics_interval: float = 15.0
     verbose: bool = False

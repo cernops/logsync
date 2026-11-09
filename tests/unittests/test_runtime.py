@@ -366,6 +366,24 @@ class RuntimeTests(unittest.TestCase):
             )
             self.assertEqual(run_sync.call_args.kwargs["max_user_seconds"], 1.0)
 
+    def test_passes_delete_older_than_to_user_sync(self) -> None:
+        """Pass the configured delete-older-than age to each user synchronization."""
+        with (
+            patch("logsync.runtime.resolve_user", return_value=("alice", 1001, 100)),
+            patch("logsync.runtime.sync_user", return_value=SyncStats()) as run_sync,
+        ):
+            result = run(
+                Config(
+                    source_prefix="/source/",
+                    dest_prefixes=["/destination/"],
+                    user="alice",
+                    delete_older_than=2592000,
+                )
+            )
+
+        self.assertEqual(result, 0)
+        self.assertEqual(run_sync.call_args.kwargs["delete_older_than"], 2592000)
+
     def test_identity_restoration_failure_stops_user_processing(self) -> None:
         """Propagate identity restoration failure instead of attempting a later user."""
         identity = MagicMock()
