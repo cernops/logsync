@@ -230,8 +230,9 @@ It is validated at startup.
 
 ## Performance metrics
 
-Logsync always keeps in-memory metrics for global phases, users, source inventory, phases, and source and destination operations.
+Logsync keeps in-memory metrics for global phases, users, source inventory, phases, and source and destination operations.
 User attempts and per-user source-entry gauges include a username, while phase, operation, and entry-type metrics are aggregated across users. No series includes a path or filename.
+Per-user (`logsync_user_*`) metrics can retain every user seen since process startup; use `--no-user-metrics` to remove them, so that no series includes a username.
 Measurements record cumulative counts and elapsed time.
 Successes and failures use separate series.
 

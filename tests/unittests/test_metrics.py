@@ -151,6 +151,30 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(entries, {"active": 0, "dir": 0, "gc": 0})
         self.assertFalse(any(sample.name == _USER_ENTRIES for sample in self.metrics.samples()))
 
+    def test_disabled_user_metrics_are_discarded(self) -> None:
+        """Discard user attempts and per-user entry gauges while keeping phases and aggregate entry gauges."""
+        self.metrics.user_metrics = False
+        with self.metrics.user("alice"):
+            self.clock.advance(5)
+        with self.metrics.user("bob") as measurement:
+            self.clock.advance(5)
+            measurement.fail()
+        with self.metrics.phase("alice", "source_scan"):
+            self.clock.advance(1)
+        with self.metrics.inventory():
+            self.metrics.record_sync("alice", SyncStats(files_active=2, files_gc=1))
+            self.metrics.record_sync("bob", SyncStats(files_active=3, directories_scanned=4))
+
+        samples = self.metrics.samples()
+        names = {sample.name for sample in samples}
+        self.assertNotIn("logsync_user_count_total", names)
+        self.assertNotIn("logsync_user_duration_seconds_total", names)
+        self.assertNotIn(_USER_ENTRIES, names)
+        self.assertFalse(any("user" in sample.labels for sample in samples))
+        self.assertIn(f"{_PHASE}_count_total", names)
+        entries = {sample.labels["type"]: sample.value for sample in samples if sample.name == _ENTRIES}
+        self.assertEqual(entries, {"active": 5, "dir": 4, "gc": 1})
+
     def test_renders_prometheus_text(self) -> None:
         """Render metadata, cumulative values, escaped labels, and gauges."""
         with self.metrics.operation("destination", "write"):

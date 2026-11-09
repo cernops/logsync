@@ -31,6 +31,7 @@ class _Args(Protocol):
     user_dir_sharding: UserDirSharding
     metrics_file: str | None
     metrics_interval: float
+    no_user_metrics: bool
 
 
 def absolute_path_prefix(value: str) -> str:
@@ -155,6 +156,11 @@ def main(argv: list[str] | None = None) -> int:
         default=15.0,
         help="minimum seconds between metrics file updates; default is 15",
     )
+    _ = parser.add_argument(
+        "--no-user-metrics",
+        action="store_true",
+        help="omit all per-user metrics (logsync_user_*)",
+    )
     _ = parser.add_argument("-v", "--verbose", action="store_true")
     args = cast(_Args, cast(object, parser.parse_args(argv)))
 
@@ -189,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
         delete_older_than=args.delete_older_than,
         metrics_file=args.metrics_file,
         metrics_interval=args.metrics_interval,
+        no_user_metrics=args.no_user_metrics,
         verbose=args.verbose,
     )
     try:

@@ -234,6 +234,7 @@ class TelemetryTests(unittest.TestCase):
             self.assertIn('logsync_global_phase_duration_seconds_total{phase="user_processing"', published)
             self.assertIn('logsync_entries{type="active"} 0', published)
             self.assertIn('logsync_user_entries{user="alice"} 1', published)
+            self.assertIn('logsync_user_count_total{user="alice"', published)
             self.assertNotIn('phase="metrics_publication"', published)
             samples = _count_samples()
             self.assertTrue(
@@ -250,6 +251,40 @@ class TelemetryTests(unittest.TestCase):
                     for sample in samples
                 )
             )
+
+    def test_no_user_metrics_omits_every_user_label(self) -> None:
+        """Publish no series labeled with a user under --no-user-metrics while keeping aggregate metrics."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source_root = root / "source"
+            dest_root = root / "home"
+            metrics_file = root / "metrics.prom"
+            (source_root / "alice").mkdir(parents=True)
+            dest_root.mkdir()
+            reset_metrics()
+            self.addCleanup(reset_metrics)
+
+            with patch("logsync.runtime.resolve_user", return_value=("alice", 1001, 100)):
+                result = main(
+                    [
+                        "--source-prefix",
+                        f"{source_root}/",
+                        "--dest-prefix",
+                        f"{dest_root}/",
+                        "--user",
+                        "alice",
+                        "--metrics-file",
+                        str(metrics_file),
+                        "--no-user-metrics",
+                    ]
+                )
+
+            self.assertEqual(result, 0)
+            published = metrics_file.read_text(encoding="ascii")
+            self.assertNotIn("user=", published)
+            self.assertNotIn("logsync_user_entries", published)
+            self.assertIn('logsync_phase_count_total{phase="identity_resolution"', published)
+            self.assertIn('logsync_entries{type="dir"} 1', published)
 
     def test_runtime_publication_failure_does_not_fail_the_pass(self) -> None:
         """Log a publication failure without changing a successful pass outcome."""

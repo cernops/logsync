@@ -71,9 +71,15 @@ class _Measurement:
         self._record(self._name, self._labels, outcome, time.perf_counter_ns() - self._started_ns)
 
 
+def _discard_measurement(name: str, labels: tuple[str, ...], outcome: str, duration_ns: int) -> None:
+    del name, labels, outcome, duration_ns
+
+
 class _Metrics:
 
     def __init__(self) -> None:
+        self.user_metrics: bool = True
+        """Whether per-user (`logsync_user_*`) metrics are recorded and exported."""
         self._measurements: dict[tuple[str, tuple[str, ...], str], _Totals] = {}
         self._values: dict[str, tuple[int, int, int]] = {}
         self._staged_values: dict[str, tuple[int, int, int]] | None = None
@@ -83,8 +89,12 @@ class _Metrics:
         return self._measure(_GLOBAL_PHASE, (name,))
 
     def user(self, user_name: str) -> _Measurement:
-        """Measure one attempt to process a user."""
-        return self._measure(_USER, (user_name,))
+        """Measure one attempt to process a user, discarding the result when per-user metrics are disabled."""
+        if self.user_metrics:
+            record = self._record_measurement
+        else:
+            record = _discard_measurement
+        return _Measurement(record, _USER, (user_name,))
 
     @contextmanager
     def phase(self, user_name: str, name: str) -> Iterator[_Measurement]:
@@ -136,7 +146,8 @@ class _Metrics:
             ))
         entry_totals = dict.fromkeys(_ENTRY_TYPES, 0)
         for user_name, values in self._values.items():
-            result.append(MetricSample(_USER_ENTRIES, "gauge", "Latest observed value.", {"user": user_name}, sum(values)))
+            if self.user_metrics:
+                result.append(MetricSample(_USER_ENTRIES, "gauge", "Latest observed value.", {"user": user_name}, sum(values)))
             for entry_type, value in zip(_ENTRY_TYPES, values, strict=True):
                 entry_totals[entry_type] += value
         for entry_type, value in entry_totals.items():

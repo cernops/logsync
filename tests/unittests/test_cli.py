@@ -80,6 +80,7 @@ class CliTests(unittest.TestCase):
                         str(root / "metrics.prom"),
                         "--metrics-interval",
                         "3.5",
+                        "--no-user-metrics",
                         "--verbose",
                     ]
                 )
@@ -106,6 +107,7 @@ class CliTests(unittest.TestCase):
                     delete_older_than=2592000,
                     metrics_file=str(root / "metrics.prom"),
                     metrics_interval=3.5,
+                    no_user_metrics=True,
                     verbose=True,
                 )
             )

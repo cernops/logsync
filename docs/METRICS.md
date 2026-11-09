@@ -36,6 +36,8 @@ The following value metric families do not have an `outcome` label:
 | `logsync_entries`      | `type` | Source filesystem inodes: active files (`active`), GC files (`gc`), scanned directories (`dir`). |
 | `logsync_user_entries` | `user` | Sum of `logsync_entries` but by user.                                                            |
 
+Per-user (`logsync_user_*`) metrics are omitted with `--no-user-metrics`.
+
 ### Prometheus series
 
 Each populated metric family produces the following series for every label
@@ -112,8 +114,11 @@ those combinations.
 | `logsync_user`         |           `2N` |              `4N` |
 | `logsync_phase`        |             18 |                36 |
 | `logsync_operation`    |             54 |               108 |
-| Value metrics          |        `3 + N` |           `3 + N` |
+| `logsync_entries`      |              3 |                 3 |
+| `logsync_user_entries` |            `N` |               `N` |
 | **Total**              |  **`83 + 3N`** |    **`163 + 5N`** |
+
+With `--no-user-metrics`, no `logsync_user_*` series are exported, so the totals become `83` label sets and `163` series regardless of the number of users.
 
 The factors are:
 
@@ -130,6 +135,15 @@ The three entry types produce three aggregate gauges. `logsync_user_entries` pro
 Measurement label sets that have never occurred and users absent from the latest pass are omitted. The three aggregate entry label sets are always present.
 Cumulative measurement series remain in the process registry.
 Latest value series are replaced when a CLI pass completes, and process-lifetime cardinality resets when the process restarts.
+
+### Per-user metrics
+
+By default, logsync exports per-user (`logsync_user_*`) metrics.
+The cumulative `logsync_user` measurements keep every user seen since process startup, so their cardinality and memory grow with the number of distinct users over the process lifetime.
+
+Use `--no-user-metrics` to export no series with a `user` label at all.
+User phases and operations are still measured and aggregated across users,
+and per-user entry values are still collected so that the aggregate `logsync_entries` gauges include every user.
 
 ## Phase labels
 

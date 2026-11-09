@@ -26,4 +26,5 @@ class Config:
     delete_older_than: int | None = None
     metrics_file: str | None = None
     metrics_interval: float = 15.0
+    no_user_metrics: bool = False
     verbose: bool = False
