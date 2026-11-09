@@ -1,7 +1,7 @@
 # Specific for RHEL/Alma 9 at CERN
 
 Name:           logsync
-Version:        2.1.1
+Version:        2.2.0
 Release:        1%{?dist}
 Summary:        Drain redirected HTCondor UserLog files to their intended destination
 
@@ -48,6 +48,12 @@ PYTHONPATH=%{buildroot}%{_prefix}/lib/python3.14/site-packages %{buildroot}%{_bi
 %{_prefix}/lib/python3.14/site-packages/logsync/
 
 %changelog
+* Mon Nov 09 2026 Panagiotis Gkonis <panagiotis.gkonis@cern.ch> - 2.2.0-1
+- Use generic makefile
+- Rework part of docs/README.md
+- Add --delete-older-than
+- Rename some CLI arguments (old names kept as aliases)
+
 * Wed Oct 07 2026 Panagiotis Gkonis <panagiotis.gkonis@cern.ch> - 2.1.1-1
 - Speed up _find_start_of_data()
 - Do not resolve (realpath) source symlinks; follow blindly
