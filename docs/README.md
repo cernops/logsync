@@ -115,41 +115,35 @@ Pass `--dest-prefix` multiple times to allow multiple destination trees; prefixe
 The default is `prefix` with `--use-effective-identity` and `user` otherwise.
 Explicit `prefix` without effective-identity switching is allowed but warns that writes use daemon permissions.
 
-Run once:
+Run once/repeatedly:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user alice
+logsync --source-prefix /logsync/ --dest-prefix /shared/users/
+logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --interval 5
 ```
 
-Allow both primary and archive destination trees:
+Allow multiple destinations:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --dest-prefix /archive/users/ --user alice
+logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --dest-prefix /archive/users/
 ```
 
 Use the target user's effective UID and GID for the complete user synchronization pass, and rely on creation identity instead of post-creation chown:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user alice --use-effective-identity --no-chown
+logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --use-effective-identity --no-chown
 ```
 
-Use pre-provisioned first-letter-sharded destination user directories:
+If the destination groups the user directories by first letters:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user alice --user-dir-sharding first-letter
+logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user-dir-sharding first-letter
 ```
 
 `--user-dir-sharding` accepts `none` (the default) or `first-letter`.
-It changes only the expected destination layout under `--dest-validation user`; logsync never inserts the shard.
-Source paths remain below `<source-prefix><user>` in both modes.
-With `--dest-prefix /shared/users/`, first-letter mode requires source-encoded paths to resolve below `/shared/users/a/alice` for Alice.
-
-Omit `--user` to discover users matching the source prefix.
-For prefixes ending in `-` or `_`, only matching entries are considered, with the prefix stripped:
-
-```sh
-logsync --source-prefix /logsync/u- --dest-prefix /shared/u-
-```
+It only affects destination validation when used with `--dest-validation user` (otherwise it's a no-op).
+For example, with `--dest-prefix /shared/users/ --user-dir-sharding first-letter` it will check that paths resolve below `/shared/users/a/alice` for user `alice`.
+Source paths remain below `<source-prefix><user>/` in both modes.
 
 A failure while setting up or syncing one user is logged and stops work for that user during the current pass.
 Other users are still processed.
@@ -165,11 +159,6 @@ Logical files are shuffled before each user pass so that one failing or continuo
 Logsync checks the deadline before each logical file, so it finishes a file already in progress and then stops before starting another.
 Deferring remaining files is reported as `deferred=true`, is not an error, and does not prevent later users from being processed.
 
-Run repeatedly:
-
-```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user alice --interval 5
-```
 
 ## systemd deployment
 
