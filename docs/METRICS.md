@@ -75,11 +75,13 @@ Phase and operation durations therefore do not form exact partitions of user dur
 The global `user_processing` phase contains the user scopes as well as inter-user iteration, aggregate reporting, and error handling.
 It therefore does not equal the sum of all user durations.
 
-`logsync_operation` remains an inclusive diagnostic metric. Operations occur inside phases, so adding operation durations to phase durations double-counts time.
+`logsync_operation` remains an inclusive diagnostic metric. Most operations occur inside user phases, so adding operation durations to phase durations double-counts time.
+Some operations fall outside any user phase but still inside the enclosing user or global measurement: source-user discovery `scandir` runs in the global `user_discovery` phase, and some `close` operations run after their phase has ended.
 
 Publication and scheduled sleep are recorded separately from active pass work.
 A publication includes the completed active pass but cannot include its own duration; that publication measurement is visible in a later snapshot.
-When any user's remaining files are deferred by the soft processing limit, the recurring loop skips its scheduled sleep and no `sleep` measurement is recorded for that pass.
+When any user's remaining files are deferred by the soft processing limit, the recurring loop skips its scheduled sleep.
+A `sleep` measurement is still recorded for every pass, with near-zero duration when the sleep is skipped (deferred passes, one-shot runs, or passes that overran the interval), so deferral cannot be detected from the presence of `sleep` measurements.
 
 When calculating time:
 
@@ -109,23 +111,19 @@ those combinations.
 | `logsync_global_phase` |              8 |                16 |
 | `logsync_user`         |           `2N` |              `4N` |
 | `logsync_phase`        |             18 |                36 |
-| `logsync_operation`    |             56 |               112 |
+| `logsync_operation`    |             54 |               108 |
 | Value metrics          |        `3 + N` |           `3 + N` |
-| **Total**              |  **`85 + 3N`** |    **`167 + 5N`** |
+| **Total**              |  **`83 + 3N`** |    **`163 + 5N`** |
 
 The factors are:
 
 - Every label combination has up to two `outcome` values: `success` and `error`.
 - There are four global phases, so `logsync_global_phase` has eight label sets.
 - There are nine phases, so `logsync_phase` has `9 phases × 2 outcomes = 18` label sets.
-- There are 28 valid operation pairs: 16 source and 12 destination.
-  Therefore `logsync_operation` has `28 pairs × 2 outcomes = 56` label sets.
+- There are 27 valid operation pairs: 15 source and 12 destination.
+  Therefore `logsync_operation` has `27 pairs × 2 outcomes = 54` label sets.
 
-Each measurement label set exports two series: measurement count and duration. Thus the operation total is:
-
-```text
-56 × 2 = 112
-```
+Each measurement label set exports two series: measurement count and duration. Thus the operation total is: `54 × 2 = 108`
 
 The three entry types produce three aggregate gauges. `logsync_user_entries` produces one gauge per user.
 
@@ -139,10 +137,12 @@ The `logsync_global_phase` family currently uses:
 
 | Phase                 | Meaning                                                         |
 | --------------------- | --------------------------------------------------------------- |
-| `user_discovery`      | Discover the user directories selected for a CLI pass.          |
+| `user_discovery`      | Discover users (source dirs) for a CLI pass.                    |
 | `user_processing`     | Process all selected users and perform aggregate reporting.     |
 | `metrics_publication` | Decide whether a snapshot is due and publish it when necessary. |
 | `sleep`               | Wait until the next scheduled recurring pass.                   |
+
+`user_discovery` scans source directories only when `--user` is not given.
 
 The `logsync_phase` family currently uses:
 
