@@ -19,6 +19,21 @@ _OPERATION = "logsync_operation"
 _ENTRIES = "logsync_entries"
 _USER_ENTRIES = "logsync_user_entries"
 _ENTRY_TYPES = ("active", "gc", "dir")
+_OTHER_OPERATION = "other"
+_DETAILED_OPERATIONS = frozenset((
+    "close",
+    "create_file",
+    "fsync",
+    "inspect_entry",
+    "lease",
+    "open_directory",
+    "open_file",
+    "pread_nonzero",
+    "punch_hole",
+    "realpath",
+    "scandir",
+    "write",
+))
 
 
 _MEASUREMENTS = {
@@ -78,11 +93,16 @@ def _discard_measurement(name: str, labels: tuple[str, ...], outcome: str, durat
 class _Metrics:
 
     def __init__(self) -> None:
-        self.user_metrics: bool = True
-        """Whether per-user (`logsync_user_*`) metrics are recorded and exported."""
+        self._user_metrics: bool = True
+        self._full_operations: bool = False
         self._measurements: dict[tuple[str, tuple[str, ...], str], _Totals] = {}
         self._values: dict[str, tuple[int, int, int]] = {}
         self._staged_values: dict[str, tuple[int, int, int]] | None = None
+
+    def configure(self, *, user_metrics: bool, full_operations: bool) -> None:
+        """Select recorded detail; disabled per-user (`logsync_user_*`) metrics are discarded and grouped operations are labeled `other`."""
+        self._user_metrics = user_metrics
+        self._full_operations = full_operations
 
     def global_phase(self, name: str) -> _Measurement:
         """Measure one global CLI phase."""
@@ -90,7 +110,7 @@ class _Metrics:
 
     def user(self, user_name: str) -> _Measurement:
         """Measure one attempt to process a user, discarding the result when per-user metrics are disabled."""
-        if self.user_metrics:
+        if self._user_metrics:
             record = self._record_measurement
         else:
             record = _discard_measurement
@@ -105,9 +125,13 @@ class _Metrics:
 
     @contextmanager
     def operation(self, filesystem: str, name: str) -> Iterator[_Measurement]:
-        """Measure one low-level filesystem operation."""
+        """Measure one low-level filesystem operation; grouping changes only its label, not its error context."""
+        if self._full_operations or name in _DETAILED_OPERATIONS:
+            label = name
+        else:
+            label = _OTHER_OPERATION
         with error_context(f"{filesystem} {name} failed"):
-            with self._measure(_OPERATION, (filesystem, name)) as measurement:
+            with self._measure(_OPERATION, (filesystem, label)) as measurement:
                 yield measurement
 
     def _measure(self, name: str, labels: tuple[str, ...]) -> _Measurement:
@@ -146,7 +170,7 @@ class _Metrics:
             ))
         entry_totals = dict.fromkeys(_ENTRY_TYPES, 0)
         for user_name, values in self._values.items():
-            if self.user_metrics:
+            if self._user_metrics:
                 result.append(MetricSample(_USER_ENTRIES, "gauge", "Latest observed value.", {"user": user_name}, sum(values)))
             for entry_type, value in zip(_ENTRY_TYPES, values, strict=True):
                 entry_totals[entry_type] += value

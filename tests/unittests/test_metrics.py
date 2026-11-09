@@ -153,7 +153,7 @@ class MetricsTests(unittest.TestCase):
 
     def test_disabled_user_metrics_are_discarded(self) -> None:
         """Discard user attempts and per-user entry gauges while keeping phases and aggregate entry gauges."""
-        self.metrics.user_metrics = False
+        self.metrics.configure(user_metrics=False, full_operations=True)
         with self.metrics.user("alice"):
             self.clock.advance(5)
         with self.metrics.user("bob") as measurement:
@@ -174,6 +174,25 @@ class MetricsTests(unittest.TestCase):
         self.assertIn(f"{_PHASE}_count_total", names)
         entries = {sample.labels["type"]: sample.value for sample in samples if sample.name == _ENTRIES}
         self.assertEqual(entries, {"active": 5, "dir": 4, "gc": 1})
+
+    def test_grouped_operations_are_labeled_other(self) -> None:
+        """Label grouped operations as other while keeping detailed operations and the original error context."""
+        self.metrics.configure(user_metrics=True, full_operations=False)
+        with self.metrics.operation("destination", "chmod_file"):
+            self.clock.advance(1)
+        with self.assertRaises(OSError) as raised:
+            with self.metrics.operation("source", "pread_copy"):
+                raise OSError("injected")
+        with self.metrics.operation("destination", "write"):
+            self.clock.advance(1)
+
+        self.assertEqual(raised.exception.__notes__, ["source pread_copy failed"])
+        labels = {
+            (sample.labels["filesystem"], sample.labels["operation"], sample.labels["outcome"])
+            for sample in self.metrics.samples()
+            if sample.name == f"{_OPERATION}_count_total"
+        }
+        self.assertEqual(labels, {("destination", "other", "success"), ("source", "other", "error"), ("destination", "write", "success")})
 
     def test_renders_prometheus_text(self) -> None:
         """Render metadata, cumulative values, escaped labels, and gauges."""

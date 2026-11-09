@@ -81,6 +81,7 @@ class CliTests(unittest.TestCase):
                         "--metrics-interval",
                         "3.5",
                         "--no-user-metrics",
+                        "--full-op-metrics",
                         "--verbose",
                     ]
                 )
@@ -108,6 +109,7 @@ class CliTests(unittest.TestCase):
                     metrics_file=str(root / "metrics.prom"),
                     metrics_interval=3.5,
                     no_user_metrics=True,
+                    full_op_metrics=True,
                     verbose=True,
                 )
             )

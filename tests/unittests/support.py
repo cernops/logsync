@@ -21,7 +21,7 @@ def reset_metrics() -> None:
     metrics._measurements.clear()  # pylint: disable=protected-access
     metrics._values.clear()  # pylint: disable=protected-access
     metrics._staged_values = None  # pylint: disable=protected-access
-    metrics.user_metrics = True
+    metrics.configure(user_metrics=True, full_operations=True)
 
 
 def sync_path(

@@ -113,12 +113,13 @@ those combinations.
 | `logsync_global_phase` |              8 |                16 |
 | `logsync_user`         |           `2N` |              `4N` |
 | `logsync_phase`        |             18 |                36 |
-| `logsync_operation`    |             54 |               108 |
+| `logsync_operation`    |             34 |                68 |
 | `logsync_entries`      |              3 |                 3 |
 | `logsync_user_entries` |            `N` |               `N` |
-| **Total**              |  **`83 + 3N`** |    **`163 + 5N`** |
+| **Total**              |  **`63 + 3N`** |    **`123 + 5N`** |
 
-With `--no-user-metrics`, no `logsync_user_*` series are exported, so the totals become `83` label sets and `163` series regardless of the number of users.
+With `--full-op-metrics`, `logsync_operation` has 54 label sets and 108 series, raising the totals to `83 + 3N` label sets and `163 + 5N` series.
+With `--no-user-metrics`, no `logsync_user_*` series are exported, removing `3N` label sets and `5N` series, so the totals no longer depend on the number of users.
 
 The factors are:
 
@@ -126,9 +127,10 @@ The factors are:
 - There are four global phases, so `logsync_global_phase` has eight label sets.
 - There are nine phases, so `logsync_phase` has `9 phases × 2 outcomes = 18` label sets.
 - There are 27 valid operation pairs: 15 source and 12 destination.
-  Therefore `logsync_operation` has `27 pairs × 2 outcomes = 54` label sets.
+  By default, [grouping](#operation-grouping) reduces them to 17: 9 source and 8 destination, each including `other`.
+  Therefore `logsync_operation` has `17 pairs × 2 outcomes = 34` label sets, or `27 × 2 = 54` with `--full-op-metrics`.
 
-Each measurement label set exports two series: measurement count and duration. Thus the operation total is: `54 × 2 = 108`
+Each measurement label set exports two series: measurement count and duration. Thus the operation total is `34 × 2 = 68`, or `54 × 2 = 108` with `--full-op-metrics`.
 
 The three entry types produce three aggregate gauges. `logsync_user_entries` produces one gauge per user.
 
@@ -184,6 +186,15 @@ The `filesystem` label identifies the role of the object being accessed:
 
 The currently instrumented operations are listed below. Not every operation
 appears during every pass.
+
+### Operation grouping
+
+By default, only the following operations keep their own label; every other operation is recorded with `operation="other"` under its original `filesystem`:
+`close`, `create_file`, `fsync`, `inspect_entry`, `lease`, `open_directory`, `open_file`, `pread_nonzero`, `punch_hole`, `realpath`, `scandir`, `write`.
+The selection is based on long-running, large-scale production data.
+Use `--full-op-metrics` to record every operation under its own label, as listed below.
+Grouping affects only metric labels; error messages still name the original operation.
+Average durations of `other` mix different operations and are not comparable to those of individual operations.
 
 ### Source operations
 

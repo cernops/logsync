@@ -286,6 +286,18 @@ class TelemetryTests(unittest.TestCase):
             self.assertIn('logsync_phase_count_total{phase="identity_resolution"', published)
             self.assertIn('logsync_entries{type="dir"} 1', published)
 
+    def test_cli_configures_metric_detail(self) -> None:
+        """Group operations and record per-user metrics by default, and apply both metric detail options."""
+        for options, expected in (([], (True, False)), (["--no-user-metrics", "--full-op-metrics"], (False, True))):
+            with (
+                self.subTest(options=options),
+                patch("logsync.runtime.resolve_user", return_value=("alice", 1001, 100)),
+                patch("logsync.runtime.sync_user", return_value=SyncStats()),
+            ):
+                result = main(["--source-prefix", "/source/", "--dest-prefix", "/home/", "--user", "alice", *options])
+                self.assertEqual(result, 0)
+                self.assertEqual((metrics._user_metrics, metrics._full_operations), expected)
+
     def test_runtime_publication_failure_does_not_fail_the_pass(self) -> None:
         """Log a publication failure without changing a successful pass outcome."""
         with tempfile.TemporaryDirectory() as tmp:

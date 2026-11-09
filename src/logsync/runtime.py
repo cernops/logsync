@@ -28,7 +28,7 @@ def run(config: Config) -> int:
     """Run synchronization passes according to a complete configuration."""
     configure_logging(config.verbose)
     _log_startup(config)
-    metrics.user_metrics = not config.no_user_metrics
+    metrics.configure(user_metrics=not config.no_user_metrics, full_operations=config.full_op_metrics)
     keyring_cache = HTCondorKeyringCache() if config.htcondor_keyring else None
     if keyring_cache is not None:
         keyring_cache.use_neutral()
@@ -108,6 +108,7 @@ def _log_startup(config: Config) -> None:
             f"metrics_file={_log_value(config.metrics_file)}",
             f"metrics_interval={_log_value(config.metrics_interval)}",
             f"no_user_metrics={_log_value(config.no_user_metrics)}",
+            f"full_op_metrics={_log_value(config.full_op_metrics)}",
             f"verbose={_log_value(config.verbose)}",
         ))
     )

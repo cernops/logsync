@@ -32,6 +32,7 @@ class _Args(Protocol):
     metrics_file: str | None
     metrics_interval: float
     no_user_metrics: bool
+    full_op_metrics: bool
 
 
 def absolute_path_prefix(value: str) -> str:
@@ -161,6 +162,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="omit all per-user metrics (logsync_user_*)",
     )
+    _ = parser.add_argument(
+        "--full-op-metrics",
+        action="store_true",
+        help="record every filesystem operation separately; default groups less informative operations as 'other'",
+    )
     _ = parser.add_argument("-v", "--verbose", action="store_true")
     args = cast(_Args, cast(object, parser.parse_args(argv)))
 
@@ -196,6 +202,7 @@ def main(argv: list[str] | None = None) -> int:
         metrics_file=args.metrics_file,
         metrics_interval=args.metrics_interval,
         no_user_metrics=args.no_user_metrics,
+        full_op_metrics=args.full_op_metrics,
         verbose=args.verbose,
     )
     try:
