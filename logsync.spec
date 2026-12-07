@@ -1,7 +1,7 @@
 # Specific for RHEL/Alma 9 at CERN
 
 Name:           logsync
-Version:        2.3.0
+Version:        2.3.1
 Release:        1%{?dist}
 Summary:        Drain redirected HTCondor UserLog files to their intended destination
 
@@ -49,6 +49,9 @@ PYTHONPATH=%{buildroot}%{_prefix}/lib/python3.14/site-packages %{buildroot}%{_bi
 %{_prefix}/lib/python3.14/site-packages/logsync/
 
 %changelog
+* Mon Dec 07 2026 Panagiotis Gkonis <panagiotis.gkonis@cern.ch> - 2.3.1-1
+- Treat missing HTCondor user keyring as warning
+
 * Mon Nov 09 2026 Panagiotis Gkonis <panagiotis.gkonis@cern.ch> - 2.3.0-1
 - Metrics: hide some operations by default (--full-op-metrics to undo)
 - Metrics: add CLI argument --no-user-metrics
