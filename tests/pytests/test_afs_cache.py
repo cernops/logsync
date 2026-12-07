@@ -1,5 +1,6 @@
 """Cached selection of isolated HTCondor keyring sessions."""
 
+import errno
 from unittest.mock import Mock, call
 
 from logsync.afs import HTCondorKeyringCache
@@ -110,6 +111,33 @@ def test_failed_refresh_and_stale_restoration_propagates(monkeypatch) -> None:
         assert "stale gone" in str(exc)
     else:
         raise AssertionError("stale restoration unexpectedly succeeded")
+
+
+def test_missing_anchor_warns_joins_neutral_and_retries(monkeypatch, caplog) -> None:
+    """Warn and join the neutral session when no anchor exists, without caching the miss."""
+    join, find, link = install_operations(monkeypatch, joins=[101, 100, 102], anchors=[OSError(errno.ENOKEY, "missing"), 201])
+    cache = HTCondorKeyringCache(clock=lambda: 0.0)
+
+    cache.use(1001)
+    cache.use(1001)
+
+    assert "no HTCondor keyring for uid 1001" in caplog.text
+    assert "neutral" in join.call_args_list[1].args[0]
+    assert find.call_args_list == [call(1001), call(1001)]
+    link.assert_called_once_with(1001, 201)
+
+
+def test_other_anchor_lookup_errors_propagate(monkeypatch) -> None:
+    """Propagate anchor lookup failures other than a missing anchor."""
+    install_operations(monkeypatch, joins=[101], anchors=[OSError(errno.EACCES, "denied")])
+    cache = HTCondorKeyringCache(clock=lambda: 0.0)
+
+    try:
+        cache.use(1001)
+    except OSError as exc:
+        assert exc.errno == errno.EACCES
+    else:
+        raise AssertionError("anchor lookup failure unexpectedly succeeded")
 
 
 def test_recreated_named_session_receives_cached_anchor(monkeypatch) -> None:

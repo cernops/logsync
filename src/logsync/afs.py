@@ -2,6 +2,7 @@
 
 import ctypes
 import ctypes.util
+import errno
 import logging
 import os
 import time
@@ -80,7 +81,13 @@ class HTCondorKeyringCache:
         cached = self._entries.get(uid)
         now = self._clock()
         if cached is None:
-            self._entries[uid] = self._create(uid, now)
+            try:
+                self._entries[uid] = self._create(uid, now)
+            except OSError as exc:
+                if exc.errno != errno.ENOKEY:
+                    raise
+                logging.warning(f"no HTCondor keyring for uid {uid}: {format_error(exc)}")
+                self.use_neutral()
             return
         if now - cached.created_at < KEYRING_CACHE_TTL:
             self._restore(uid, cached)

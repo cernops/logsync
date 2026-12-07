@@ -209,7 +209,8 @@ Logsync caches the selection within one `run()` invocation and refreshes it afte
 A failed refresh falls back to the stale session and is retried on the next pass that needs destination access.
 Logsync neither renews nor removes HTCondor's anchor.
 
-A missing anchor or AFS access failure stops that user for the current pass; other users continue.
+A missing anchor is logged as a warning, the pass continues without user credentials and the lookup is retried on the next pass.
+This lets a run with several destination prefixes keep writing to non-AFS destinations.
 Destination access is never retried without the selected credentials.
 
 By default, newly created destination directories and files are assigned with `fchown()`.
