@@ -239,8 +239,7 @@ Metrics publication is intended for recurring runs (non-negative `--interval`).
 Use `--metrics-file` and optionally `--metrics-interval` to publish snapshots:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --interval 5 \
-  --metrics-file /run/logsync/metrics.prom --metrics-interval 15
+logsync --source-prefix /logsync/ --dest-prefix /share/users/ --interval 5 --metrics-file /run/logsync/metrics.prom --metrics-interval 15
 ```
 
 The output file is cleared when the publisher starts, preventing metrics from a previous process from being mistaken for current values and validating that the destination is writable.

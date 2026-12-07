@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from logsync.config import Config
-from logsync.destination import DestinationValidation
+from logsync.destination import DestinationPrefix, DestinationValidation, UserDirSharding
 from logsync.identity import IdentityFatalError
 from logsync.runtime import _log_startup, configure_logging, discover_users, resolve_supplementary_groups, resolve_user, run
 from logsync.sync import SyncStats
@@ -19,10 +19,10 @@ from logsync.sync import SyncStats
 
 class RuntimeTests(unittest.TestCase):
     def test_startup_logs_an_example_for_each_destination_prefix(self) -> None:
-        """Log the complete destination list and one path example for every prefix."""
+        """Log the complete destination list with each prefix's sharding and one path example for every prefix."""
         config = Config(
             source_prefix="/source/",
-            dest_prefixes=["/primary/", "/archive/"],
+            dest_prefixes=[DestinationPrefix("/primary/"), DestinationPrefix("/archive/", UserDirSharding.FIRST_LETTER)],
             user="alice",
         )
 
@@ -30,17 +30,17 @@ class RuntimeTests(unittest.TestCase):
             _log_startup(config)
 
         messages = [call.args[0] for call in info.call_args_list]
-        self.assertIn("dest_prefixes=['/primary/', '/archive/']", messages[0])
+        self.assertIn("dest_prefixes=['/primary/:none', '/archive/:first-letter']", messages[0])
         examples = [message for message in messages if message.startswith("path translation example ")]
         self.assertEqual(len(examples), 2)
         self.assertIn("destination='/primary/alice/app.log'", examples[0])
-        self.assertIn("destination='/archive/alice/app.log'", examples[1])
+        self.assertIn("destination='/archive/a/alice/app.log'", examples[1])
 
     def test_warns_when_prefix_validation_uses_daemon_identity(self) -> None:
         """Warn that prefix validation without effective identity uses daemon permissions."""
         config = Config(
             source_prefix="/source/",
-            dest_prefixes=["/destination/"],
+            dest_prefixes=[DestinationPrefix("/destination/")],
             dest_validation=DestinationValidation.PREFIX,
         )
 
@@ -57,7 +57,7 @@ class RuntimeTests(unittest.TestCase):
             with self.subTest(use_effective_identity=use_effective_identity):
                 config = Config(
                     source_prefix="/source/",
-                    dest_prefixes=["/destination/"],
+                    dest_prefixes=[DestinationPrefix("/destination/")],
                     dest_validation=DestinationValidation.NONE,
                     use_effective_identity=use_effective_identity,
                 )
@@ -73,7 +73,7 @@ class RuntimeTests(unittest.TestCase):
         """Reuse one cache across recurring passes and create a new cache for another run."""
         config = Config(
             source_prefix="/source/",
-            dest_prefixes=["/destination/"],
+            dest_prefixes=[DestinationPrefix("/destination/")],
             user="alice",
             interval=0,
             htcondor_keyring=True,
@@ -112,7 +112,7 @@ class RuntimeTests(unittest.TestCase):
             cache_type.return_value.use_neutral.side_effect = lambda: events.append("neutral")
             result = run(Config(
                 source_prefix="/source/",
-                dest_prefixes=["/destination/"],
+                dest_prefixes=[DestinationPrefix("/destination/")],
                 interval=-1,
                 htcondor_keyring=True,
             ))
@@ -136,7 +136,7 @@ class RuntimeTests(unittest.TestCase):
         """Log idle user and pass summaries at debug, promoting both when source-tree work occurs."""
         config = Config(
             source_prefix="/source/",
-            dest_prefixes=["/destination/"],
+            dest_prefixes=[DestinationPrefix("/destination/")],
             user="alice",
         )
         for stats, expected_logger in (
@@ -172,7 +172,7 @@ class RuntimeTests(unittest.TestCase):
         ):
             result = run(Config(
                 source_prefix="/source/",
-                dest_prefixes=["/destination/"],
+                dest_prefixes=[DestinationPrefix("/destination/")],
                 user="alice",
             ))
 
@@ -210,7 +210,7 @@ class RuntimeTests(unittest.TestCase):
                 result = run(
                     Config(
                         source_prefix=str(source_root) + "/",
-                        dest_prefixes=[str(dest_root) + "/"],
+                        dest_prefixes=[DestinationPrefix(str(dest_root) + "/")],
                         htcondor_keyring=True,
                     )
                 )
@@ -250,7 +250,7 @@ class RuntimeTests(unittest.TestCase):
                 cache_type.return_value.use.side_effect = lambda uid: events.append(f"credentials:{uid}")
                 result = run(Config(
                     source_prefix=str(source_root) + "/",
-                    dest_prefixes=[str(dest_root) + "/"],
+                    dest_prefixes=[DestinationPrefix(str(dest_root) + "/")],
                     htcondor_keyring=True,
                 ))
 
@@ -292,7 +292,7 @@ class RuntimeTests(unittest.TestCase):
                     run(
                         Config(
                             source_prefix=str(source_root) + "/",
-                            dest_prefixes=[str(dest_root) + "/"],
+                            dest_prefixes=[DestinationPrefix(str(dest_root) + "/")],
                             interval=5.0,
                         )
                     )
@@ -316,7 +316,7 @@ class RuntimeTests(unittest.TestCase):
                 result = run(
                     Config(
                         source_prefix=str(source_root) + "/",
-                        dest_prefixes=[str(dest_root) + "/"],
+                        dest_prefixes=[DestinationPrefix(str(dest_root) + "/")],
                         user="alice",
                     )
                 )
@@ -352,7 +352,7 @@ class RuntimeTests(unittest.TestCase):
                 result = run(
                     Config(
                         source_prefix=str(source_root) + "/",
-                        dest_prefixes=[str(dest_root) + "/"],
+                        dest_prefixes=[DestinationPrefix(str(dest_root) + "/")],
                         user="alice",
                         use_effective_identity=True,
                     )
@@ -375,7 +375,7 @@ class RuntimeTests(unittest.TestCase):
             result = run(
                 Config(
                     source_prefix="/source/",
-                    dest_prefixes=["/destination/"],
+                    dest_prefixes=[DestinationPrefix("/destination/")],
                     user="alice",
                     delete_older_than=2592000,
                 )
@@ -399,7 +399,7 @@ class RuntimeTests(unittest.TestCase):
         ):
             run(Config(
                 source_prefix="/source/",
-                dest_prefixes=["/destination/"],
+                dest_prefixes=[DestinationPrefix("/destination/")],
                 interval=-1,
                 use_effective_identity=True,
             ))
@@ -422,7 +422,7 @@ class RuntimeTests(unittest.TestCase):
             cache_type.return_value.use_neutral.side_effect = [None, None, OSError("neutral cleanup failed")]
             run(Config(
                 source_prefix="/source/",
-                dest_prefixes=["/destination/"],
+                dest_prefixes=[DestinationPrefix("/destination/")],
                 user="alice",
                 interval=-1,
                 htcondor_keyring=True,
@@ -466,7 +466,7 @@ class RuntimeTests(unittest.TestCase):
                 result = run(
                     Config(
                         source_prefix=str(source_root) + "/",
-                        dest_prefixes=[str(dest_root) + "/"],
+                        dest_prefixes=[DestinationPrefix(str(dest_root) + "/")],
                         user="alice",
                         htcondor_keyring=True,
                         use_effective_identity=True,

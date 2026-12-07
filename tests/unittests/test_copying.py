@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+from logsync.destination import DestinationPrefix
 from logsync.cli import positive_int
 from logsync.sync import SyncStats, _Context, _find_start_of_data, _sync_range, destination_path_for_source, sync_user
 from logsync.destination import get_user_anchor_path as real_get_user_anchor_path
@@ -34,7 +35,7 @@ class CopyingTests(unittest.TestCase):
             with patch("logsync.sync.os.path.realpath", side_effect=AssertionError("source path was resolved")):
                 stats = sync_user(
                     str(source_link),
-                    [str(root / "destination") + "/"],
+                    [DestinationPrefix(str(root / "destination") + "/")],
                     "alice",
                     owner_uid=os.getuid(),
                     owner_gid=os.getgid(),

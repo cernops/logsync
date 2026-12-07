@@ -49,7 +49,7 @@ Example setup and invocation for users `alice` and `bob`:
 
 ```bash
 export LOGSYNC_INTEGRATION_SOURCE_PREFIX=/logsync/
-export LOGSYNC_INTEGRATION_DEST_PREFIX=/shared/user-
+export LOGSYNC_INTEGRATION_DEST_PREFIX=/share/user-
 export LOGSYNC_INTEGRATION_USERS=alice,bob
 export LOGSYNC_INTEGRATION_PROFILE=standard
 #export LOGSYNC_INTEGRATION_KEEP_FAILED=1 # optional, to retain generated files upon failure

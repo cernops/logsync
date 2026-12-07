@@ -3,20 +3,20 @@
 `logsync` drains append-only log files whose path below the source user directory encodes their absolute destination:
 
 ```text
-/logsync/<user>/shared/users/<user>/test.log
+/logsync/<user>/share/users/<user>/test.log
 ```
 
 maps to:
 
 ```text
-/shared/users/<user>/test.log
+/share/users/<user>/test.log
 ```
 
 Source user dirs are always unsharded.
 With `--user-dir-sharding first-letter`, the source must encode the sharded destination instead:
 
 ```text
-/logsync/<user>/shared/users/<first-letter-of-user>/<user>/test.log
+/logsync/<user>/share/users/<first-letter-of-user>/<user>/test.log
 ```
 
 Logsync drains active files under their normal names while producers may
@@ -96,9 +96,10 @@ source bytes until destination `fsync()` succeeds.
 ## Usage
 
 `--source-prefix` and `--dest-prefix` are required absolute prefixes ending in `/`, `-`, or `_`.
+`--dest-prefix` may append an optional `:<sharding>` after that ending, as described below.
 The source prefix identifies per-user source trees.
 Removing `<source-prefix><user>/` from a source file gives its absolute destination path.
-For example, `/logsync/alice/shared/users/alice/test.log` maps to `/shared/users/alice/test.log`.
+For example, `/logsync/alice/share/users/alice/test.log` maps to `/share/users/alice/test.log`.
 
 Destination prefixes do not construct or modify that path.
 Pass `--dest-prefix` multiple times to allow multiple destination trees; prefixes are checked in command-line order and the first match is used.
@@ -107,7 +108,7 @@ Pass `--dest-prefix` multiple times to allow multiple destination trees; prefixe
 
 - `user` confines each source user to the corresponding destination user directory.
   A trailing slash places the username below that directory; `-` or `_` makes the final component a username prefix.
-  For example, `/shared/users/` permits Alice only below `/shared/users/alice`, while `/shared/u-` permits her only below `/shared/u-alice`.
+  For example, `/share/users/` permits Alice only below `/share/users/alice`, while `/share/u-` permits her only below `/share/u-alice`.
 - `prefix` permits any resolved destination beginning with a configured prefix, including component prefixes such as `/archive/u-`.
   This permits cross-user routing, with filesystem permissions enforced under the selected process identity.
 - `none` permits any absolute encoded destination and emits a prominent startup warning. `--dest-prefix` remains required but is ignored for validation.
@@ -118,32 +119,42 @@ Explicit `prefix` without effective-identity switching is allowed but warns that
 Run once/repeatedly:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --interval 5
+logsync --source-prefix /logsync/ --dest-prefix /share/users/
+logsync --source-prefix /logsync/ --dest-prefix /share/users/ --interval 5
 ```
 
 Allow multiple destinations:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --dest-prefix /archive/users/
+logsync --source-prefix /logsync/ --dest-prefix /share/users/ --dest-prefix /archive/users/
 ```
 
 Use the target user's effective UID and GID for the complete user synchronization pass, and rely on creation identity instead of post-creation chown:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --use-effective-identity --no-chown
+logsync --source-prefix /logsync/ --dest-prefix /share/users/ --use-effective-identity --no-chown
 ```
 
 If the destination groups the user directories by first letters:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user-dir-sharding first-letter
+logsync --source-prefix /logsync/ --dest-prefix /share/users/ --user-dir-sharding first-letter
 ```
 
 `--user-dir-sharding` accepts `none` (the default) or `first-letter`.
 It only affects destination validation when used with `--dest-validation user` (otherwise it's a no-op).
-For example, with `--dest-prefix /shared/users/ --user-dir-sharding first-letter` it will check that paths resolve below `/shared/users/a/alice` for user `alice`.
+For example, with `--dest-prefix /share/users/ --user-dir-sharding first-letter` it will check that paths resolve below `/share/users/a/alice` for user `alice`.
 Source paths remain below `<source-prefix><user>/` in both modes.
+
+A destination prefix can set its own sharding with a `:<sharding>` suffix, which overrides `--user-dir-sharding` for that prefix only:
+
+```sh
+logsync --source-prefix /logsync/ --dest-prefix /share/users/:first-letter --dest-prefix /share/logs:none
+```
+
+Here `/share/users/` validates `alice` below `/share/users/a/alice/`, while the other prefix below `/share/logs/alice/`.
+If paths contain literal `:` then the sharding suffix always needs to be specified.
+For example `--dest-prefix /share/logs:local/:none` is valid (`/share/logs:local/alice/...`) but `--dest-prefix /share/logs:local/` is not.
 
 A failure while setting up or syncing one user is logged and stops work for that user during the current pass.
 Other users are still processed.
@@ -151,7 +162,7 @@ Other users are still processed.
 By default, each user's synchronization has a soft one-second limit. Set a different positive finite duration with `--max-user-time`:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --max-user-time 5
+logsync --source-prefix /logsync/ --dest-prefix /share/users/ --max-user-time 5
 ```
 
 Source setup and the complete source scan count toward this limit.
@@ -163,7 +174,7 @@ By default, files that fail to synchronize will be retried on later passes.
 Set `--delete-older-than` to instead delete those that have not been modified for that many seconds:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --delete-older-than 864000
+logsync --source-prefix /logsync/ --dest-prefix /share/users/ --delete-older-than 864000
 ```
 
 ## systemd deployment
@@ -195,7 +206,7 @@ atomically published.
 For a destination on AFS, use the credentials already managed by HTCondor:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user alice \
+logsync --source-prefix /logsync/ --dest-prefix /share/users/ --user alice \
   --htcondor-keyring --use-effective-identity --no-chown
 ```
 
@@ -223,7 +234,7 @@ Source files must be owned by the target UID for that user to acquire Linux file
 Impose a lower source filename limit:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user alice --max-filename-len 128
+logsync --source-prefix /logsync/ --dest-prefix /share/users/ --user alice --max-filename-len 128
 ```
 
 The configured byte limit must be positive and below the maximum that leaves room for `logsync-gc-` on the source filesystem.
@@ -256,7 +267,7 @@ See [METRICS.md](METRICS.md) for the complete metric, label, operation, and Prom
 For a recurring run, publish Prometheus text to a file:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --interval 5 \
+logsync --source-prefix /logsync/ --dest-prefix /share/users/ --interval 5 \
   --metrics-file /run/logsync/metrics.prom --metrics-interval 15
 ```
 

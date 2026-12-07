@@ -92,9 +92,8 @@ def _log_startup(config: Config) -> None:
         " ".join((
             "config",
             f"source_prefix={_log_value(config.source_prefix)}",
-            f"dest_prefixes={_log_value(config.dest_prefixes)}",
+            f"dest_prefixes={_log_value([prefix.path + ':' + prefix.user_dir_sharding for prefix in config.dest_prefixes])}",
             f"dest_validation={_log_value(str(config.dest_validation))}",
-            f"user_dir_sharding={_log_value(str(config.user_dir_sharding))}",
             f"user={_log_value(config.user)}",
             f"interval={_log_value(config.interval)}",
             f"max_user_time={_log_value(config.max_user_time)}",
@@ -124,7 +123,7 @@ def _log_startup(config: Config) -> None:
     example_user = config.user if config.user is not None else "bob"
     source_user_path = config.source_prefix + example_user
     for destination_prefix in config.dest_prefixes:
-        example_destination_user_path = get_user_anchor_path(config.user_dir_sharding, destination_prefix, example_user)
+        example_destination_user_path = get_user_anchor_path(destination_prefix.user_dir_sharding, destination_prefix.path, example_user)
         example_destination = example_destination_user_path + "app.log"
         example_source = source_user_path + "/" + example_destination.lstrip("/")
         mapped_destination = destination_path_for_source(source_user_path, example_source)
@@ -176,7 +175,6 @@ def _process_users(
                         owner_uid=uid,
                         owner_gid=gid,
                         dest_validation=config.dest_validation,
-                        user_dir_sharding=config.user_dir_sharding,
                         set_destination_ownership=not config.no_chown,
                         keep_user_top_dir=config.keep_user_top_dirs,
                         max_filename_len=config.max_filename_len,

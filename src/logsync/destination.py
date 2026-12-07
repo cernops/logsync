@@ -2,6 +2,7 @@
 
 import errno
 import os
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import assert_never
 
@@ -46,6 +47,14 @@ class UserDirSharding(StrEnum):
     FIRST_LETTER = "first-letter"
 
 
+@dataclass(frozen=True, slots=True)
+class DestinationPrefix:
+    """One destination path prefix and the layout of its per-user directories."""
+
+    path: str
+    user_dir_sharding: UserDirSharding = UserDirSharding.NONE
+
+
 class DestinationValidation(StrEnum):
     """Supported destination path validation scopes."""
 
@@ -74,16 +83,15 @@ def open_dest_file(
     gid: int,
     set_ownership: bool,
     *,
-    user_dir_sharding: UserDirSharding,
-    path_prefixes: list[str],
+    path_prefixes: list[DestinationPrefix],
     user: str,
     dest_validation: DestinationValidation = DestinationValidation.USER,
 ) -> int:
     """Resolve `file_path`, validate it against `path_prefixes` for the given `user` and open it."""
     if dest_validation is DestinationValidation.USER:
-        allowed_prefixes = [get_user_anchor_path(user_dir_sharding, path_prefix, user) for path_prefix in path_prefixes]
+        allowed_prefixes = [get_user_anchor_path(prefix.user_dir_sharding, prefix.path, user) for prefix in path_prefixes]
     elif dest_validation is DestinationValidation.PREFIX:
-        allowed_prefixes = path_prefixes
+        allowed_prefixes = [prefix.path for prefix in path_prefixes]
     elif dest_validation is DestinationValidation.NONE:
         allowed_prefixes = ["/"]
     else:

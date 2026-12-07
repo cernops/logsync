@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+from logsync.destination import DestinationPrefix
 from logsync.sync import SyncStats, sync_user as confined_sync_path
 
 
@@ -18,7 +19,7 @@ def sync_path(source: Path, destination: Path, *, delete_older_than: int | None 
     destination.mkdir(parents=True, exist_ok=True)
     return confined_sync_path(
         str(source),
-        [str(destination.parent) + "/"],
+        [DestinationPrefix(str(destination.parent) + "/")],
         destination.name,
         owner_uid=os.getuid(),
         owner_gid=os.getgid(),

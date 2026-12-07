@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import cast
 from unittest.mock import patch
 
+from logsync.destination import DestinationPrefix
 from logsync.config import Config
 from logsync.identity import as_daemon, as_user
 from logsync.afs import HTCondorKeyringCache
@@ -106,7 +107,7 @@ def test_runtime_lazy_credential_setup_returns_to_user_before_sync_continues() -
             ):
                 result_code = run(Config(
                     source_prefix=str(source) + "/",
-                    dest_prefixes=[str(destination) + "/"],
+                    dest_prefixes=[DestinationPrefix(str(destination) + "/")],
                     user="nobody",
                     htcondor_keyring=True,
                     use_effective_identity=True,
@@ -136,7 +137,7 @@ def test_runtime_restores_daemon_groups_after_user_sync_failure() -> None:
         ):
             result_code = run(Config(
                 source_prefix="/source/",
-                dest_prefixes=["/destination/"],
+                dest_prefixes=[DestinationPrefix("/destination/")],
                 user="nobody",
                 use_effective_identity=True,
             ))

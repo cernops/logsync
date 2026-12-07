@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from .metrics import metrics
 from .common import DEFAULT_CHUNK_SIZE, RECORD_TERMINATOR, close_fd
-from .destination import DestinationValidation, UserDirSharding, open_dest_file
+from .destination import DestinationPrefix, DestinationValidation, open_dest_file
 from .errors import format_error
 from .filenames import (
     QUARANTINE_FILE_PREFIX,
@@ -35,11 +35,10 @@ class _Context:
     user: str
     chunk_size: int
     filename_limit: int
-    destination_prefixes: list[str] = field(default_factory=list)
+    destination_prefixes: list[DestinationPrefix] = field(default_factory=list)
     dest_validation: DestinationValidation = DestinationValidation.USER
     owner_uid: int = 0
     owner_gid: int = 0
-    user_dir_sharding: UserDirSharding = UserDirSharding.NONE
     set_destination_ownership: bool = True
     keep_user_top_dir: bool = False
     credential_setup: Callable[[], None] | None = None
@@ -49,13 +48,12 @@ class _Context:
 
 def sync_user(
     source_dir: str,
-    dest_prefixes: list[str],
+    dest_prefixes: list[DestinationPrefix],
     user: str,
     *,
     owner_uid: int,
     owner_gid: int,
     dest_validation: DestinationValidation = DestinationValidation.USER,
-    user_dir_sharding: UserDirSharding = UserDirSharding.NONE,
     set_destination_ownership: bool = True,
     keep_user_top_dir: bool = False,
     max_filename_len: int | None = None,
@@ -85,7 +83,6 @@ def sync_user(
         dest_validation=dest_validation,
         owner_uid=owner_uid,
         owner_gid=owner_gid,
-        user_dir_sharding=user_dir_sharding,
         set_destination_ownership=set_destination_ownership,
         keep_user_top_dir=keep_user_top_dir,
         credential_setup=credential_setup,
@@ -310,7 +307,6 @@ def _sync_real_file(
                     ctx.owner_uid,
                     ctx.owner_gid,
                     ctx.set_destination_ownership,
-                    user_dir_sharding=ctx.user_dir_sharding,
                     path_prefixes=ctx.destination_prefixes,
                     user=ctx.user,
                     dest_validation=ctx.dest_validation,

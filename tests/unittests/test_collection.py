@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from logsync.destination import DestinationPrefix
 from logsync.leases import get_write_lease
 from logsync.metrics import metrics
 from logsync.sync import DEFAULT_CHUNK_SIZE, SyncStats, _Context, _source_files, _sync_file, sync_user
@@ -43,7 +44,7 @@ class CollectionTests(unittest.TestCase):
             ):
                 stats = sync_user(
                     str(source),
-                    ["/destination/"],
+                    [DestinationPrefix("/destination/")],
                     "alice",
                     owner_uid=1001,
                     owner_gid=100,
@@ -70,7 +71,7 @@ class CollectionTests(unittest.TestCase):
             ):
                 stats = sync_user(
                     str(source),
-                    ["/destination/"],
+                    [DestinationPrefix("/destination/")],
                     "alice",
                     owner_uid=1001,
                     owner_gid=100,
@@ -98,7 +99,7 @@ class CollectionTests(unittest.TestCase):
             ):
                 stats = sync_user(
                     str(source),
-                    ["/destination/"],
+                    [DestinationPrefix("/destination/")],
                     "alice",
                     owner_uid=1001,
                     owner_gid=100,

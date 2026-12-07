@@ -8,14 +8,14 @@ from typing import Protocol, cast
 
 from .common import DEFAULT_CHUNK_SIZE, safe_user
 from .config import Config
-from .destination import DestinationValidation, UserDirSharding
+from .destination import DestinationPrefix, DestinationValidation, UserDirSharding
 from .runtime import run
 from .signals import ShutdownRequested, install_shutdown_handlers
 
 
 class _Args(Protocol):
     source_prefix: str
-    dest_prefixes: list[str]
+    dest_prefixes: list[tuple[str, UserDirSharding | None]]
     dest_validation: DestinationValidation | None
     user: str | None
     interval: float
@@ -44,6 +44,19 @@ def absolute_path_prefix(value: str) -> str:
     return value
 
 
+def dest_prefix_spec(value: str) -> tuple[str, UserDirSharding | None]:
+    """Parse a destination prefix with an optional ':<sharding>' suffix after its last ':'."""
+    path, separator, sharding_name = value.rpartition(":")
+    if not separator:
+        return absolute_path_prefix(value), None
+    try:
+        sharding = UserDirSharding(sharding_name)
+    except ValueError:
+        choices = ", ".join(tuple(UserDirSharding))
+        raise argparse.ArgumentTypeError(f"unsupported user dir sharding {sharding_name!r} after the last ':'; choose from {choices}") from None
+    return absolute_path_prefix(path), sharding
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the command-line interface and return its exit status."""
     parser = argparse.ArgumentParser(
@@ -63,13 +76,15 @@ def main(argv: list[str] | None = None) -> int:
     _ = parser.add_argument(
         "--dest-prefix",
         dest="dest_prefixes",
-        type=absolute_path_prefix,
+        metavar="PREFIX[:SHARDING]",
+        type=dest_prefix_spec,
         action="append",
         required=True,
         help=(
             "absolute prefix used to validate destination paths, "
-            "for example '/shared/users/' or '/shared/u-'; "
-            "(repeat for multiple destinations)"
+            "for example '/share/users/' or '/share/home-:first-letter', "
+            "with an optional SHARDING after the last ':' to override --user-dir-sharding; "
+            "repeat for multiple destinations"
         ),
     )
     _ = parser.add_argument(
@@ -77,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
         type=UserDirSharding,
         choices=tuple(UserDirSharding),
         default=UserDirSharding.NONE,
-        help="layout used to validate destination per-user directories; default is none",
+        help="layout used to validate destination per-user directories of prefixes without their own SHARDING; default is none",
     )
     _ = parser.add_argument(
         "--dest-validation",
@@ -184,11 +199,16 @@ def main(argv: list[str] | None = None) -> int:
     else:
         dest_validation = args.dest_validation
 
+    dest_prefixes: list[DestinationPrefix] = []
+    for path, sharding in args.dest_prefixes:
+        if sharding is None:
+            sharding = args.user_dir_sharding
+        dest_prefixes.append(DestinationPrefix(path, sharding))
+
     config = Config(
         source_prefix=args.source_prefix,
-        dest_prefixes=args.dest_prefixes,
+        dest_prefixes=dest_prefixes,
         dest_validation=dest_validation,
-        user_dir_sharding=args.user_dir_sharding,
         user=args.user,
         interval=args.interval,
         max_user_time=args.max_user_time,

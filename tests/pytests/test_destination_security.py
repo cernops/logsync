@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from logsync.destination import DestinationValidation
+from logsync.destination import DestinationPrefix, DestinationValidation, UserDirSharding
 from logsync.sync import sync_user
 from tests.pytests.support import encoded_source_file
 
@@ -21,7 +21,7 @@ def test_syncs_files_to_different_destination_prefix_styles(tmp_path: Path) -> N
 
     stats = sync_user(
         str(source),
-        [str(tmp_path / "primary") + "/", str(tmp_path / "archive") + "/u-"],
+        [DestinationPrefix(str(tmp_path / "primary") + "/"), DestinationPrefix(str(tmp_path / "archive") + "/u-")],
         "alice",
         owner_uid=os.getuid(),
         owner_gid=os.getgid(),
@@ -30,6 +30,34 @@ def test_syncs_files_to_different_destination_prefix_styles(tmp_path: Path) -> N
     assert stats.errors == 0
     assert (primary_user_dir / "current.log").read_bytes() == b"current...\n"
     assert (archive_user_dir / "history.log").read_bytes() == b"history...\n"
+
+
+def test_validates_each_destination_prefix_with_its_own_sharding(tmp_path: Path) -> None:
+    """Sync to user directories laid out by each prefix's sharding and reject the other prefix's layout."""
+    sharded = tmp_path / "sharded"
+    flat = tmp_path / "flat"
+    prefixes = [DestinationPrefix(str(sharded) + "/", UserDirSharding.FIRST_LETTER), DestinationPrefix(str(flat) + "/", UserDirSharding.NONE)]
+    for user_dir in (sharded / "a" / "alice", flat / "alice", sharded / "alice", flat / "a" / "alice"):
+        user_dir.mkdir(parents=True)
+
+    accepted_source = tmp_path / "accepted-source"
+    accepted_source.mkdir()
+    encoded_source_file(accepted_source, sharded / "a" / "alice" / "accepted.log").write_bytes(b"sharded...\n")
+    encoded_source_file(accepted_source, flat / "alice" / "accepted.log").write_bytes(b"flat...\n")
+    stats = sync_user(str(accepted_source), prefixes, "alice", owner_uid=os.getuid(), owner_gid=os.getgid())
+
+    assert stats.errors == 0
+    assert (sharded / "a" / "alice" / "accepted.log").read_bytes() == b"sharded...\n"
+    assert (flat / "alice" / "accepted.log").read_bytes() == b"flat...\n"
+
+    for name, rejected in (("unsharded", sharded / "alice" / "rejected.log"), ("sharded", flat / "a" / "alice" / "rejected.log")):
+        rejected_source = tmp_path / f"{name}-source"
+        rejected_source.mkdir()
+        encoded_source_file(rejected_source, rejected).write_bytes(b"rejected...\n")
+        stats = sync_user(str(rejected_source), prefixes, "alice", owner_uid=os.getuid(), owner_gid=os.getgid())
+
+        assert stats.errors == 1
+        assert not rejected.exists()
 
 
 def test_rejects_path_outside_every_destination_prefix(tmp_path: Path) -> None:
@@ -44,7 +72,7 @@ def test_rejects_path_outside_every_destination_prefix(tmp_path: Path) -> None:
 
     stats = sync_user(
         str(source),
-        [str(first_prefix) + "/", str(second_prefix) + "/"],
+        [DestinationPrefix(str(first_prefix) + "/"), DestinationPrefix(str(second_prefix) + "/")],
         "alice",
         owner_uid=os.getuid(),
         owner_gid=os.getgid(),
@@ -81,7 +109,7 @@ def test_symlink_race_cannot_escape_user_dir(tmp_path: Path, monkeypatch) -> Non
 
     stats = sync_user(
         str(source),
-        [str(homes) + "/"],
+        [DestinationPrefix(str(homes) + "/")],
         "alice",
         owner_uid=os.getuid(),
         owner_gid=os.getgid(),
@@ -117,7 +145,7 @@ def test_user_dir_is_opened_after_destination_validation(tmp_path: Path, monkeyp
 
     stats = sync_user(
         str(source),
-        [str(homes) + "/"],
+        [DestinationPrefix(str(homes) + "/")],
         "alice",
         owner_uid=os.getuid(),
         owner_gid=os.getgid(),
@@ -132,7 +160,7 @@ def test_user_dir_is_opened_after_destination_validation(tmp_path: Path, monkeyp
 def test_rejects_source_encoded_path_outside_user_dir(tmp_path: Path) -> None:
     """Reject a source path encoding a destination outside the selected user directory."""
     source = tmp_path / "source"
-    destination_prefix = tmp_path / "shared" / "users"
+    destination_prefix = tmp_path / "share" / "users"
     (destination_prefix / "alice").mkdir(parents=True)
     encoded_source_file(source, destination_prefix / "bob" / "test.log").write_bytes(
         b"one...\n"
@@ -140,7 +168,7 @@ def test_rejects_source_encoded_path_outside_user_dir(tmp_path: Path) -> None:
 
     stats = sync_user(
         str(source),
-        [str(destination_prefix) + "/"],
+        [DestinationPrefix(str(destination_prefix) + "/")],
         "alice",
         owner_uid=os.getuid(),
         owner_gid=os.getgid(),
@@ -161,7 +189,7 @@ def test_prefix_validation_allows_cross_user_destination(tmp_path: Path) -> None
 
     stats = sync_user(
         str(source),
-        [str(homes) + "/"],
+        [DestinationPrefix(str(homes) + "/")],
         "alice",
         owner_uid=os.getuid(),
         owner_gid=os.getgid(),
@@ -183,7 +211,7 @@ def test_component_prefix_validation_allows_cross_user_destination(tmp_path: Pat
 
     stats = sync_user(
         str(source),
-        [str(archive) + "/u-"],
+        [DestinationPrefix(str(archive) + "/u-")],
         "alice",
         owner_uid=os.getuid(),
         owner_gid=os.getgid(),
@@ -205,7 +233,7 @@ def test_prefix_validation_rejects_destination_outside_prefix(tmp_path: Path) ->
 
     stats = sync_user(
         str(source),
-        [str(archive) + "/u-"],
+        [DestinationPrefix(str(archive) + "/u-")],
         "alice",
         owner_uid=os.getuid(),
         owner_gid=os.getgid(),
@@ -228,7 +256,7 @@ def test_disabled_validation_allows_destination_outside_prefix(tmp_path: Path) -
 
     stats = sync_user(
         str(source),
-        [str(configured) + "/"],
+        [DestinationPrefix(str(configured) + "/")],
         "alice",
         owner_uid=os.getuid(),
         owner_gid=os.getgid(),

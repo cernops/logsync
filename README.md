@@ -7,7 +7,7 @@ It runs on modern Linux with Python 3.11 or newer and requires source-filesystem
 Example to run it for one user with explicit source and destination prefixes:
 
 ```sh
-logsync --source-prefix /logsync/ --dest-prefix /shared/users/ --user alice
+logsync --source-prefix /logsync/ --dest-prefix /share/users/ --user alice
 ```
 
 See the [complete usage and operations guide](docs/README.md) and [metrics reference](docs/METRICS.md) for details.

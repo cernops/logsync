@@ -5,6 +5,7 @@ import shutil
 from collections.abc import Callable
 from pathlib import Path
 
+from logsync.destination import DestinationPrefix
 from logsync.metrics import metrics
 from logsync.sync import DEFAULT_CHUNK_SIZE, SyncStats, sync_user as confined_sync_path
 
@@ -43,7 +44,7 @@ def sync_path(
     try:
         return confined_sync_path(
             str(source),
-            [str(destination.parent) + "/"],
+            [DestinationPrefix(str(destination.parent) + "/")],
             destination.name,
             owner_uid=os.getuid(),
             owner_gid=os.getgid(),

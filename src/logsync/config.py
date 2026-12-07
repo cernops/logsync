@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from .common import DEFAULT_CHUNK_SIZE
-from .destination import DestinationValidation, UserDirSharding
+from .destination import DestinationPrefix, DestinationValidation
 
 
 @dataclass(frozen=True, slots=True)
@@ -11,9 +11,8 @@ class Config:
     """Complete validated configuration for one logsync process."""
 
     source_prefix: str
-    dest_prefixes: list[str]
+    dest_prefixes: list[DestinationPrefix]
     dest_validation: DestinationValidation = DestinationValidation.USER
-    user_dir_sharding: UserDirSharding = UserDirSharding.NONE
     user: str | None = None
     interval: float = -1.0
     max_user_time: float = 1.0

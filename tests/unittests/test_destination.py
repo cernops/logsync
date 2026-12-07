@@ -13,6 +13,7 @@ from unittest.mock import MagicMock, patch
 
 from logsync.common import close_fd
 from logsync.destination import (
+    DestinationPrefix,
     UserDirSharding,
     _open_or_create_dir,
     _open_or_create_file,
@@ -115,7 +116,7 @@ class DestinationTests(unittest.TestCase):
 
             stats = confined_sync_path(
                 str(source),
-                [str(homes) + "/"],
+                [DestinationPrefix(str(homes) + "/")],
                 "alice",
                 owner_uid=os.getuid(),
                 owner_gid=os.getgid(),
@@ -140,7 +141,7 @@ class DestinationTests(unittest.TestCase):
 
             stats = confined_sync_path(
                 str(source),
-                [str(homes) + "/"],
+                [DestinationPrefix(str(homes) + "/")],
                 "alice",
                 owner_uid=os.getuid(),
                 owner_gid=os.getgid(),
@@ -162,7 +163,7 @@ class DestinationTests(unittest.TestCase):
 
             stats = confined_sync_path(
                 str(source),
-                [str(homes) + "/"],
+                [DestinationPrefix(str(homes) + "/")],
                 "alice",
                 owner_uid=os.getuid(),
                 owner_gid=os.getgid(),
@@ -188,11 +189,10 @@ class DestinationTests(unittest.TestCase):
 
             stats = confined_sync_path(
                 str(source),
-                [str(homes) + "/"],
+                [DestinationPrefix(str(homes) + "/", UserDirSharding.FIRST_LETTER)],
                 "alice",
                 owner_uid=os.getuid(),
                 owner_gid=os.getgid(),
-                user_dir_sharding=UserDirSharding.FIRST_LETTER,
             )
 
             self.assertEqual(stats.errors, 0)
@@ -212,7 +212,7 @@ class DestinationTests(unittest.TestCase):
 
             stats = confined_sync_path(
                 str(source),
-                [str(homes) + "/u-"],
+                [DestinationPrefix(str(homes) + "/u-")],
                 "alice",
                 owner_uid=os.getuid(),
                 owner_gid=os.getgid(),
@@ -234,11 +234,10 @@ class DestinationTests(unittest.TestCase):
 
             stats = confined_sync_path(
                 str(source),
-                [str(homes) + "/u-"],
+                [DestinationPrefix(str(homes) + "/u-", UserDirSharding.FIRST_LETTER)],
                 "alice",
                 owner_uid=os.getuid(),
                 owner_gid=os.getgid(),
-                user_dir_sharding=UserDirSharding.FIRST_LETTER,
             )
 
             self.assertEqual(stats.errors, 0)
@@ -256,7 +255,7 @@ class DestinationTests(unittest.TestCase):
 
             stats = confined_sync_path(
                 str(source),
-                [str(homes) + "/"],
+                [DestinationPrefix(str(homes) + "/")],
                 "alice",
                 owner_uid=os.getuid(),
                 owner_gid=os.getgid(),
@@ -277,11 +276,10 @@ class DestinationTests(unittest.TestCase):
 
             stats = confined_sync_path(
                 str(source),
-                [str(homes) + "/"],
+                [DestinationPrefix(str(homes) + "/", UserDirSharding.FIRST_LETTER)],
                 "alice",
                 owner_uid=os.getuid(),
                 owner_gid=os.getgid(),
-                user_dir_sharding=UserDirSharding.FIRST_LETTER,
             )
 
             self.assertEqual(stats.errors, 1)
@@ -299,11 +297,10 @@ class DestinationTests(unittest.TestCase):
 
             stats = confined_sync_path(
                 str(source),
-                [str(homes) + "/"],
+                [DestinationPrefix(str(homes) + "/", UserDirSharding.FIRST_LETTER)],
                 "alice",
                 owner_uid=os.getuid(),
                 owner_gid=os.getgid(),
-                user_dir_sharding=UserDirSharding.FIRST_LETTER,
             )
 
             self.assertEqual(stats.errors, 1)
@@ -322,7 +319,7 @@ class DestinationTests(unittest.TestCase):
             with patch("logsync.destination.os.fchown") as fchown:
                 stats = confined_sync_path(
                     str(source),
-                    [str(homes) + "/"],
+                    [DestinationPrefix(str(homes) + "/")],
                     "alice",
                     owner_uid=os.getuid(),
                     owner_gid=os.getgid(),
@@ -345,8 +342,7 @@ class DestinationTests(unittest.TestCase):
                 1001,
                 100,
                 True,
-                user_dir_sharding=UserDirSharding.NONE,
-                path_prefixes=["/home/"],
+                path_prefixes=[DestinationPrefix("/home/", UserDirSharding.NONE)],
                 user="alice",
             )
 
